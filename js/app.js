@@ -1,0 +1,891 @@
+/**
+ * Controller Utama Aplikasi DompetKu (Mode Lokal & Cloud Firestore)
+ */
+import {
+  APP_CONFIG,
+  formatRupiah,
+  getCategoryMeta,
+  getAllCategories,
+  formatMonthLabel,
+  formatDateID,
+  getLocalYearMonth,
+  getLocalDateString,
+} from './config.js';
+import { StorageService } from './storage.js';
+import { ChartRenderer } from './charts.js';
+import { isFirebaseConfigured } from './firebase-config.js';
+import { FirebaseService } from './firebase-service.js';
+
+const AppState = {
+  mode: 'local', // 'local' | 'cloud'
+  user: null,
+  firebaseConfigured: false,
+  firebaseReady: false,
+  unsubscribers: [],
+  transactions: [],
+  budgets: {},
+  selectedMonth: getLocalYearMonth(),
+  activeTab: 'dashboard',
+  authMode: 'login',
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initApp();
+});
+
+async function initApp() {
+  applyTheme(StorageService.getTheme());
+
+  const monthInput = document.getElementById('monthFilter');
+  monthInput.value = AppState.selectedMonth;
+
+  if (window.location.protocol === 'file:') {
+    document.getElementById('protocolBanner').hidden = false;
+  }
+
+  populateWalletSelect();
+  populateFilterCategorySelect();
+  bindEvents();
+
+  AppState.firebaseConfigured = isFirebaseConfigured();
+
+  if (!AppState.firebaseConfigured) {
+    loadLocalMode();
+    updateSyncStatusUI();
+    return;
+  }
+
+  // Konfigurasi Firebase tersedia: inisialisasi SDK & dengarkan status auth
+  const initRes = await FirebaseService.init();
+  AppState.firebaseReady = initRes.ready;
+
+  if (!initRes.ready) {
+    loadLocalMode();
+    updateSyncStatusUI();
+    showToast('Gagal memuat Firebase SDK, beralih ke Mode Lokal.');
+    return;
+  }
+
+  FirebaseService.onAuthChange(handleAuthStateChange);
+}
+
+function loadLocalMode() {
+  clearSubscriptions();
+  AppState.mode = 'local';
+  AppState.transactions = StorageService.getTransactions();
+  AppState.budgets = StorageService.getBudgets();
+  renderAll();
+}
+
+function clearSubscriptions() {
+  AppState.unsubscribers.forEach((unsub) => {
+    try {
+      if (typeof unsub === 'function') unsub();
+    } catch (e) {
+      console.warn('Gagal melepas listener:', e);
+    }
+  });
+  AppState.unsubscribers = [];
+}
+
+function handleAuthStateChange(user) {
+  clearSubscriptions();
+
+  if (user) {
+    AppState.user = user;
+    AppState.mode = 'cloud';
+    closeAuthOverlay();
+    updateSyncStatusUI();
+
+    const unsubTx = FirebaseService.subscribeTransactions(
+      user.uid,
+      (list) => {
+        AppState.transactions = list;
+        renderAll();
+      },
+      (err) => {
+        showToast('Gagal sinkronisasi transaksi: ' + (err?.message || 'Periksa aturan Firestore.'));
+      }
+    );
+
+    const unsubBudgets = FirebaseService.subscribeBudgets(
+      user.uid,
+      (budgets) => {
+        AppState.budgets = budgets;
+        renderBudgetSection();
+      },
+      (err) => {
+        showToast('Gagal memuat anggaran: ' + (err?.message || 'Periksa aturan Firestore.'));
+      }
+    );
+
+    AppState.unsubscribers.push(unsubTx, unsubBudgets);
+  } else {
+    AppState.user = null;
+    loadLocalMode();
+    updateSyncStatusUI();
+    openAuthOverlay();
+  }
+}
+
+function updateSyncStatusUI() {
+  const syncBadge = document.getElementById('syncBadge');
+  const userInfo = document.getElementById('userInfo');
+  const authActionBtn = document.getElementById('authActionBtn');
+  const firebaseStatusDesc = document.getElementById('firebaseStatusDesc');
+  const firebaseSetupGuide = document.getElementById('firebaseSetupGuide');
+  const migrateLocalBtn = document.getElementById('migrateLocalBtn');
+  const settingsAuthBtn = document.getElementById('settingsAuthBtn');
+
+  if (AppState.mode === 'cloud' && AppState.user) {
+    const label = AppState.user.displayName || AppState.user.email || 'Pengguna';
+    syncBadge.textContent = '🟢 Cloud Sync';
+    syncBadge.classList.remove('local');
+    syncBadge.classList.add('cloud');
+
+    userInfo.textContent = label;
+    userInfo.hidden = false;
+
+    authActionBtn.textContent = '🚪 Keluar Akun';
+    firebaseStatusDesc.textContent = `Terhubung ke Cloud Firestore sebagai ${label}. Semua transaksi dan anggaran tersimpan otomatis secara real-time.`;
+    firebaseSetupGuide.hidden = true;
+    migrateLocalBtn.hidden = !StorageService.hasLocalData();
+    settingsAuthBtn.hidden = true;
+  } else if (AppState.firebaseConfigured && AppState.firebaseReady) {
+    syncBadge.textContent = '🟠 Mode Lokal';
+    syncBadge.classList.remove('cloud');
+    syncBadge.classList.add('local');
+
+    userInfo.textContent = 'Belum masuk akun';
+    userInfo.hidden = false;
+
+    authActionBtn.textContent = '🔐 Masuk / Daftar';
+    firebaseStatusDesc.textContent = 'Firebase siap digunakan, tetapi Anda sedang memakai Mode Lokal. Masuk akun untuk sinkronisasi ke Cloud Firestore.';
+    firebaseSetupGuide.hidden = true;
+    migrateLocalBtn.hidden = true;
+    settingsAuthBtn.hidden = false;
+  } else {
+    syncBadge.textContent = '🟠 Mode Lokal';
+    syncBadge.classList.remove('cloud');
+    syncBadge.classList.add('local');
+
+    userInfo.hidden = true;
+    authActionBtn.textContent = '☁️ Setup Firebase';
+    firebaseStatusDesc.textContent = 'Mode Lokal aktif (LocalStorage). Isi konfigurasi Firebase di js/firebase-config.js untuk mengaktifkan sinkronisasi Cloud Firestore & Login akun.';
+    firebaseSetupGuide.hidden = false;
+    migrateLocalBtn.hidden = true;
+    settingsAuthBtn.hidden = true;
+  }
+}
+
+function toggleMobileSidebar(forceOpen = null) {
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  const shouldOpen = forceOpen !== null ? forceOpen : !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', shouldOpen);
+  backdrop.classList.toggle('open', shouldOpen);
+}
+
+function bindEvents() {
+  // Navigasi Sidebar
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.dataset.tab);
+      toggleMobileSidebar(false);
+    });
+  });
+
+  // Tombol shortcut antar tab
+  document.querySelectorAll('[data-go-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.goTab));
+  });
+
+  // Toggle sidebar mobile & backdrop
+  document.getElementById('menuToggle').addEventListener('click', () => {
+    toggleMobileSidebar();
+  });
+  document.getElementById('sidebarBackdrop').addEventListener('click', () => {
+    toggleMobileSidebar(false);
+  });
+
+  // Aksi Auth di Sidebar & Pengaturan
+  document.getElementById('authActionBtn').addEventListener('click', async () => {
+    toggleMobileSidebar(false);
+    if (AppState.mode === 'cloud' && AppState.user) {
+      if (confirm('Keluar dari akun Firebase?')) {
+        await FirebaseService.logout();
+        showToast('Anda telah keluar dari akun.');
+      }
+    } else if (AppState.firebaseConfigured && AppState.firebaseReady) {
+      openAuthOverlay();
+    } else {
+      switchTab('pengaturan');
+      showToast('Isi konfigurasi Firebase di js/firebase-config.js terlebih dahulu.');
+    }
+  });
+
+  document.getElementById('settingsAuthBtn').addEventListener('click', () => {
+    openAuthOverlay();
+  });
+
+  document.getElementById('migrateLocalBtn').addEventListener('click', handleMigrateLocalData);
+
+  // Toggle Tema Gelap / Terang
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    StorageService.saveTheme(next);
+    renderCharts();
+  });
+
+  // Filter Bulan
+  document.getElementById('monthFilter').addEventListener('change', (e) => {
+    if (e.target.value) {
+      AppState.selectedMonth = e.target.value;
+      renderAll();
+    }
+  });
+
+  // Modal Transaksi
+  document.getElementById('openAddModalBtn').addEventListener('click', () => openModal());
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+  document.getElementById('txModal').addEventListener('click', (e) => {
+    if (e.target.id === 'txModal') closeModal();
+  });
+
+  // Switch tipe transaksi di modal
+  document.querySelectorAll('.type-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setModalType(btn.dataset.type));
+  });
+
+  // Submit form transaksi
+  document.getElementById('txForm').addEventListener('submit', handleTxSubmit);
+
+  // Delegasi klik Edit / Hapus pada tabel transaksi
+  document.getElementById('transactionsTableBody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    if (action === 'edit') editTransaction(id);
+    else if (action === 'delete') deleteTransaction(id);
+  });
+
+  // Filter halaman Transaksi
+  ['searchInput', 'typeFilter', 'categoryFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', renderTransactionsTable);
+  });
+
+  document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('typeFilter').value = 'all';
+    document.getElementById('categoryFilter').value = 'all';
+    renderTransactionsTable();
+  });
+
+  // Simpan Anggaran (tombol & tekan Enter pada form)
+  document.getElementById('saveBudgetsBtn').addEventListener('click', handleSaveBudgets);
+  document.getElementById('budgetForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleSaveBudgets();
+  });
+
+  // Pengaturan & Backup
+  document.getElementById('exportCsvBtn').addEventListener('click', () => {
+    StorageService.exportToCSV(AppState.transactions);
+    showToast('File CSV berhasil diunduh.');
+  });
+
+  document.getElementById('exportJsonBtn').addEventListener('click', () => {
+    StorageService.exportToJSON(AppState.transactions, AppState.budgets);
+    showToast('File backup JSON berhasil diunduh.');
+  });
+
+  document.getElementById('importJsonBtn').addEventListener('click', () => {
+    document.getElementById('importJsonInput').click();
+  });
+
+  document.getElementById('importJsonInput').addEventListener('change', handleImportJson);
+  document.getElementById('loadDemoBtn').addEventListener('click', handleLoadDemo);
+  document.getElementById('clearAllDataBtn').addEventListener('click', handleClearAllData);
+
+  // Event Auth Overlay
+  document.querySelectorAll('.auth-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
+  });
+  document.getElementById('authForm').addEventListener('submit', handleAuthSubmit);
+  document.getElementById('googleLoginBtn').addEventListener('click', handleGoogleLogin);
+  document.getElementById('continueLocalBtn').addEventListener('click', () => {
+    closeAuthOverlay();
+    showToast('Berjalan dalam Mode Lokal.');
+  });
+
+  // Re-render grafik saat ukuran jendela berubah
+  window.addEventListener('resize', () => {
+    if (AppState.activeTab === 'dashboard') renderCharts();
+  });
+}
+
+/* Auth Overlay Helpers */
+function openAuthOverlay() {
+  const overlay = document.getElementById('authOverlay');
+  document.getElementById('authError').hidden = true;
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+}
+
+function closeAuthOverlay() {
+  const overlay = document.getElementById('authOverlay');
+  overlay.classList.remove('open');
+  overlay.setAttribute('aria-hidden', 'true');
+}
+
+function setAuthMode(mode) {
+  AppState.authMode = mode;
+  document.querySelectorAll('.auth-tab-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.authMode === mode);
+  });
+  const isRegister = mode === 'register';
+  document.getElementById('authNameGroup').hidden = !isRegister;
+  document.getElementById('authName').required = isRegister;
+  document.getElementById('authSubmitBtn').textContent = isRegister ? 'Daftar & Masuk' : 'Masuk';
+  document.getElementById('authError').hidden = true;
+}
+
+async function handleAuthSubmit(e) {
+  e.preventDefault();
+  const submitBtn = document.getElementById('authSubmitBtn');
+  const errorEl = document.getElementById('authError');
+  const name = document.getElementById('authName').value.trim();
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+
+  errorEl.hidden = true;
+  submitBtn.disabled = true;
+
+  try {
+    if (AppState.authMode === 'register') {
+      await FirebaseService.registerWithEmail(name, email, password);
+      showToast('Akun berhasil dibuat!');
+    } else {
+      await FirebaseService.loginWithEmail(email, password);
+      showToast('Berhasil masuk!');
+    }
+    document.getElementById('authForm').reset();
+  } catch (err) {
+    errorEl.textContent = FirebaseService.formatAuthError(err);
+    errorEl.hidden = false;
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+async function handleGoogleLogin() {
+  const btn = document.getElementById('googleLoginBtn');
+  const errorEl = document.getElementById('authError');
+  errorEl.hidden = true;
+  btn.disabled = true;
+
+  try {
+    await FirebaseService.loginWithGoogle();
+    showToast('Berhasil masuk dengan Google!');
+  } catch (err) {
+    errorEl.textContent = FirebaseService.formatAuthError(err);
+    errorEl.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* Tema & Navigasi */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('themeToggle');
+  btn.textContent = theme === 'dark' ? '☀️ Mode Terang' : '🌙 Mode Gelap';
+}
+
+function switchTab(tabName) {
+  AppState.activeTab = tabName;
+  document.querySelectorAll('.nav-item').forEach((el) => {
+    el.classList.toggle('active', el.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.tab-section').forEach((sec) => {
+    sec.classList.toggle('active', sec.id === `tab-${tabName}`);
+  });
+
+  const titles = {
+    dashboard: ['Dashboard Keuangan', 'Ringkasan arus kas dan kesehatan finansial Anda'],
+    transaksi: ['Daftar Transaksi', 'Kelola, cari, dan filter seluruh pemasukan serta pengeluaran'],
+    anggaran: ['Anggaran Bulanan', 'Pantau batas pengeluaran tiap kategori'],
+    pengaturan: ['Data & Backup', 'Sinkronisasi Firebase, ekspor laporan CSV, dan cadangkan data Anda'],
+  };
+
+  document.getElementById('pageTitle').textContent = titles[tabName][0];
+  document.getElementById('pageSubtitle').textContent = titles[tabName][1];
+
+  if (tabName === 'dashboard') renderCharts();
+}
+
+function getMonthTransactions() {
+  return AppState.transactions
+    .filter((t) => String(t.date || '').startsWith(AppState.selectedMonth))
+    .sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+    });
+}
+
+function renderAll() {
+  renderSummaryCards();
+  renderCharts();
+  renderRecentTransactions();
+  renderTransactionsTable();
+  renderBudgetSection();
+}
+
+function renderSummaryCards() {
+  let totalAllIncome = 0;
+  let totalAllExpense = 0;
+
+  AppState.transactions.forEach((t) => {
+    if (t.type === 'income') totalAllIncome += Number(t.amount) || 0;
+    else totalAllExpense += Number(t.amount) || 0;
+  });
+
+  const monthTx = getMonthTransactions();
+  const monthIncList = monthTx.filter((t) => t.type === 'income');
+  const monthExpList = monthTx.filter((t) => t.type === 'expense');
+
+  const monthIncome = monthIncList.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const monthExpense = monthExpList.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const net = monthIncome - monthExpense;
+  const savingsRate = monthIncome > 0 ? Math.round((net / monthIncome) * 100) : 0;
+
+  document.getElementById('totalBalance').textContent = formatRupiah(totalAllIncome - totalAllExpense);
+  document.getElementById('monthIncome').textContent = formatRupiah(monthIncome);
+  document.getElementById('incomeCount').textContent = `${monthIncList.length} transaksi`;
+  document.getElementById('monthExpense').textContent = formatRupiah(monthExpense);
+  document.getElementById('expenseCount').textContent = `${monthExpList.length} transaksi`;
+  document.getElementById('savingsRate').textContent = `${savingsRate}%`;
+  document.getElementById('netCashflow').textContent = `Arus kas bersih: ${formatRupiah(net)}`;
+  document.getElementById('selectedPeriodBadge').textContent = formatMonthLabel(AppState.selectedMonth);
+}
+
+function renderCharts() {
+  const cashflowCanvas = document.getElementById('cashflowChart');
+  const categoryCanvas = document.getElementById('categoryChart');
+  const legendEl = document.getElementById('categoryLegend');
+
+  const monthExpenses = getMonthTransactions().filter((t) => t.type === 'expense');
+
+  ChartRenderer.drawCashflowBarChart(cashflowCanvas, AppState.transactions, AppState.selectedMonth);
+  ChartRenderer.drawCategoryDonutChart(categoryCanvas, legendEl, monthExpenses);
+}
+
+function renderRecentTransactions() {
+  const container = document.getElementById('recentTransactions');
+  const list = getMonthTransactions().slice(0, 5);
+
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada transaksi di periode ini.</div>';
+    return;
+  }
+
+  container.innerHTML = list
+    .map((tx) => {
+      const cat = getCategoryMeta(tx.type, tx.category);
+      const sign = tx.type === 'income' ? '+' : '-';
+      return `
+        <div class="tx-item">
+          <div class="tx-left">
+            <div class="tx-icon">${cat.icon}</div>
+            <div>
+              <div class="tx-title">${escapeHtml(tx.note)}</div>
+              <div class="tx-sub">${escapeHtml(cat.name)} • ${escapeHtml(tx.wallet)} • ${formatDateID(tx.date)}</div>
+            </div>
+          </div>
+          <div class="tx-amount ${tx.type}">${sign}${formatRupiah(tx.amount)}</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderTransactionsTable() {
+  const tbody = document.getElementById('transactionsTableBody');
+  const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+  const typeVal = document.getElementById('typeFilter').value;
+  const catVal = document.getElementById('categoryFilter').value;
+
+  const filtered = getMonthTransactions().filter((tx) => {
+    if (typeVal !== 'all' && tx.type !== typeVal) return false;
+    if (catVal !== 'all' && tx.category !== catVal) return false;
+    if (keyword) {
+      const catName = getCategoryMeta(tx.type, tx.category).name.toLowerCase();
+      const match =
+        String(tx.note || '').toLowerCase().includes(keyword) ||
+        String(tx.wallet || '').toLowerCase().includes(keyword) ||
+        catName.includes(keyword);
+      if (!match) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="empty-state">Tidak ada transaksi yang cocok dengan filter.</td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered
+    .map((tx) => {
+      const cat = getCategoryMeta(tx.type, tx.category);
+      const sign = tx.type === 'income' ? '+' : '-';
+      const safeId = escapeHtml(tx.id);
+      return `
+        <tr>
+          <td>${formatDateID(tx.date)}</td>
+          <td><strong>${escapeHtml(tx.note)}</strong></td>
+          <td>${cat.icon} ${escapeHtml(cat.name)}</td>
+          <td>${escapeHtml(tx.wallet)}</td>
+          <td class="text-right tx-amount ${tx.type}">${sign}${formatRupiah(tx.amount)}</td>
+          <td class="text-center">
+            <div class="action-btns">
+              <button type="button" class="btn btn-outline btn-sm" data-action="edit" data-id="${safeId}">Edit</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${safeId}">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+function renderBudgetSection() {
+  const formEl = document.getElementById('budgetForm');
+  const detailedEl = document.getElementById('budgetDetailedList');
+  const overviewEl = document.getElementById('budgetOverview');
+
+  const monthExpenses = getMonthTransactions().filter((t) => t.type === 'expense');
+  const spentMap = {};
+  monthExpenses.forEach((t) => {
+    spentMap[t.category] = (spentMap[t.category] || 0) + (Number(t.amount) || 0);
+  });
+
+  // Render form input anggaran
+  formEl.innerHTML = APP_CONFIG.CATEGORIES.expense
+    .map((cat) => {
+      const val = AppState.budgets[cat.id] ?? 0;
+      return `
+        <div class="form-group">
+          <label for="budget-${cat.id}">${cat.icon} ${escapeHtml(cat.name)}</label>
+          <input type="number" min="0" step="50000" id="budget-${cat.id}" data-budget-cat="${cat.id}" value="${val}" />
+        </div>
+      `;
+    })
+    .join('');
+
+  // Render progress bar realisasi
+  const itemsHtml = APP_CONFIG.CATEGORIES.expense.map((cat) => {
+    const limit = Number(AppState.budgets[cat.id]) || 0;
+    const spent = spentMap[cat.id] || 0;
+    const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+    const barWidth = Math.min(100, pct);
+    const barClass = pct >= 100 ? 'progress-over' : pct >= 80 ? 'progress-warn' : 'progress-safe';
+
+    return {
+      pct,
+      spent,
+      html: `
+        <div class="budget-item">
+          <div class="budget-item-top">
+            <span>${cat.icon} <strong>${escapeHtml(cat.name)}</strong></span>
+            <span>${formatRupiah(spent)} / ${formatRupiah(limit)} (${pct}%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill ${barClass}" style="width: ${barWidth}%"></div>
+          </div>
+        </div>
+      `,
+    };
+  });
+
+  detailedEl.innerHTML = itemsHtml.map((i) => i.html).join('');
+  overviewEl.innerHTML = itemsHtml
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 4)
+    .map((i) => i.html)
+    .join('');
+}
+
+async function handleSaveBudgets() {
+  const inputs = document.querySelectorAll('[data-budget-cat]');
+  const updated = {};
+  inputs.forEach((inp) => {
+    updated[inp.dataset.budgetCat] = Math.max(0, Number(inp.value) || 0);
+  });
+
+  const saveBtn = document.getElementById('saveBudgetsBtn');
+  saveBtn.disabled = true;
+
+  try {
+    if (AppState.mode === 'cloud' && AppState.user) {
+      await FirebaseService.saveBudgets(AppState.user.uid, updated);
+    } else {
+      StorageService.saveBudgets(updated);
+    }
+    AppState.budgets = updated;
+    renderBudgetSection();
+    showToast('Target anggaran berhasil disimpan.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menyimpan anggaran: ' + (err?.message || 'Terjadi kesalahan.'));
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+/* Modal & CRUD */
+function openModal(tx = null) {
+  const modal = document.getElementById('txModal');
+  document.getElementById('modalTitle').textContent = tx ? 'Edit Transaksi' : 'Tambah Transaksi';
+  document.getElementById('txId').value = tx ? tx.id : '';
+  document.getElementById('txAmount').value = tx ? tx.amount : '';
+  document.getElementById('txDate').value = tx ? tx.date : getLocalDateString();
+  document.getElementById('txNote').value = tx ? tx.note : '';
+
+  setModalType(tx ? tx.type : 'expense');
+  const walletSelect = document.getElementById('txWallet');
+  if (tx) {
+    document.getElementById('txCategory').value = tx.category;
+    walletSelect.value = tx.wallet;
+  } else {
+    walletSelect.selectedIndex = 0;
+  }
+
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeModal() {
+  const modal = document.getElementById('txModal');
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+function setModalType(type) {
+  document.getElementById('txType').value = type;
+  document.querySelectorAll('.type-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.type === type);
+  });
+
+  const catSelect = document.getElementById('txCategory');
+  const categories = APP_CONFIG.CATEGORIES[type] || [];
+  catSelect.innerHTML = categories
+    .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+    .join('');
+}
+
+function populateWalletSelect() {
+  const walletSelect = document.getElementById('txWallet');
+  walletSelect.innerHTML = APP_CONFIG.WALLETS.map(
+    (w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`
+  ).join('');
+}
+
+function populateFilterCategorySelect() {
+  const select = document.getElementById('categoryFilter');
+  const options = getAllCategories()
+    .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+    .join('');
+  select.innerHTML = '<option value="all">Semua Kategori</option>' + options;
+}
+
+async function handleTxSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('txId').value;
+  const existingTx = id ? AppState.transactions.find((t) => t.id === id) : null;
+  const payload = {
+    id: id || undefined,
+    type: document.getElementById('txType').value,
+    amount: Number(document.getElementById('txAmount').value),
+    date: document.getElementById('txDate').value,
+    category: document.getElementById('txCategory').value,
+    wallet: document.getElementById('txWallet').value,
+    note: document.getElementById('txNote').value.trim(),
+    createdAt: existingTx?.createdAt || Date.now(),
+  };
+
+  if (payload.amount <= 0 || !payload.note || !payload.date) return;
+
+  const saveBtn = document.getElementById('saveTxBtn');
+  saveBtn.disabled = true;
+
+  try {
+    if (AppState.mode === 'cloud' && AppState.user) {
+      await FirebaseService.saveTransaction(AppState.user.uid, payload);
+      showToast(id ? 'Transaksi diperbarui di Firebase.' : 'Transaksi disimpan ke Firebase.');
+    } else {
+      const localItem = { ...payload, id: id || 'tx-' + Date.now() };
+      if (id) {
+        AppState.transactions = AppState.transactions.map((t) => (t.id === id ? localItem : t));
+        showToast('Transaksi berhasil diperbarui.');
+      } else {
+        AppState.transactions.unshift(localItem);
+        showToast('Transaksi baru berhasil ditambahkan.');
+      }
+      StorageService.saveTransactions(AppState.transactions);
+      renderAll();
+    }
+
+    // Sesuaikan bulan aktif ke bulan transaksi yang baru dimasukkan
+    AppState.selectedMonth = payload.date.slice(0, 7);
+    document.getElementById('monthFilter').value = AppState.selectedMonth;
+    if (AppState.mode === 'cloud') renderAll();
+    closeModal();
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menyimpan transaksi: ' + (err?.message || 'Terjadi kesalahan.'));
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+function editTransaction(id) {
+  const tx = AppState.transactions.find((t) => t.id === id);
+  if (tx) openModal(tx);
+}
+
+async function deleteTransaction(id) {
+  if (!confirm('Hapus transaksi ini?')) return;
+
+  try {
+    if (AppState.mode === 'cloud' && AppState.user) {
+      await FirebaseService.deleteTransaction(AppState.user.uid, id);
+    } else {
+      AppState.transactions = AppState.transactions.filter((t) => t.id !== id);
+      StorageService.saveTransactions(AppState.transactions);
+      renderAll();
+    }
+    showToast('Transaksi dihapus.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menghapus transaksi: ' + (err?.message || 'Terjadi kesalahan.'));
+  }
+}
+
+function handleImportJson(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.transactions)) throw new Error('Format tidak valid');
+      const nextBudgets = data.budgets && typeof data.budgets === 'object'
+        ? { ...APP_CONFIG.DEFAULT_BUDGETS, ...data.budgets }
+        : AppState.budgets;
+
+      if (AppState.mode === 'cloud' && AppState.user) {
+        await FirebaseService.replaceAllTransactions(AppState.user.uid, data.transactions);
+        await FirebaseService.saveBudgets(AppState.user.uid, nextBudgets);
+      } else {
+        AppState.transactions = data.transactions;
+        AppState.budgets = nextBudgets;
+        StorageService.saveTransactions(AppState.transactions);
+        StorageService.saveBudgets(AppState.budgets);
+        renderAll();
+      }
+      showToast('Data backup berhasil dipulihkan.');
+    } catch (err) {
+      console.error(err);
+      alert('File JSON tidak valid atau gagal diunggah. Pastikan memilih file backup dari DompetKu.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+async function handleLoadDemo() {
+  if (!confirm('Ganti data saat ini dengan data simulasi contoh?')) return;
+  const demoTx = StorageService.createDemoData();
+  const demoBudgets = { ...APP_CONFIG.DEFAULT_BUDGETS };
+
+  try {
+    if (AppState.mode === 'cloud' && AppState.user) {
+      await FirebaseService.replaceAllTransactions(AppState.user.uid, demoTx);
+      await FirebaseService.saveBudgets(AppState.user.uid, demoBudgets);
+    } else {
+      AppState.transactions = demoTx;
+      AppState.budgets = demoBudgets;
+      StorageService.saveTransactions(demoTx);
+      StorageService.saveBudgets(demoBudgets);
+      renderAll();
+    }
+    showToast('Data simulasi berhasil dimuat.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal memuat data simulasi: ' + (err?.message || 'Terjadi kesalahan.'));
+  }
+}
+
+async function handleClearAllData() {
+  if (!confirm('Hapus SEMUA data transaksi secara permanen?')) return;
+
+  try {
+    if (AppState.mode === 'cloud' && AppState.user) {
+      await FirebaseService.clearAllTransactions(AppState.user.uid);
+    } else {
+      AppState.transactions = [];
+      StorageService.saveTransactions([]);
+      renderAll();
+    }
+    showToast('Semua data transaksi telah dihapus.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menghapus semua data: ' + (err?.message || 'Terjadi kesalahan.'));
+  }
+}
+
+async function handleMigrateLocalData() {
+  if (!(AppState.mode === 'cloud' && AppState.user)) return;
+  const localTx = StorageService.getTransactions();
+  const localBudgets = StorageService.getBudgets();
+
+  if (!confirm(`Unggah ${localTx.length} transaksi lokal ke akun Cloud Firestore Anda?`)) return;
+
+  const btn = document.getElementById('migrateLocalBtn');
+  btn.disabled = true;
+
+  try {
+    await FirebaseService.migrateLocalData(AppState.user.uid, localTx, localBudgets);
+    showToast('Data lokal berhasil disinkronkan ke Firebase!');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal mengunggah data lokal: ' + (err?.message || 'Terjadi kesalahan.'));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
