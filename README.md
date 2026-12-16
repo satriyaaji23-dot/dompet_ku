@@ -6,7 +6,8 @@ Aplikasi web monitoring keuangan pribadi yang ringan, responsif, dan modular. Di
 
 ```text
 monitoring-keuangan/
-├── index.html              # Struktur halaman utama (Dashboard, Transaksi, Anggaran, Backup, Login)
+├── index.html              # Halaman utama aplikasi (Dashboard, Transaksi, Anggaran, Backup)
+├── login.html              # Halaman login & pendaftaran akun Firebase tersendiri
 ├── firestore.rules         # Aturan keamanan Cloud Firestore per pengguna
 ├── css/
 │   └── style.css           # Styling modern, responsif mobile/desktop, & Dark/Light Mode
@@ -14,9 +15,10 @@ monitoring-keuangan/
 │   ├── config.js           # Daftar kategori, dompet/rekening, formatter Rupiah (IDR), & tanggal lokal
 │   ├── firebase-config.js  # Konfigurasi project Firebase Web App
 │   ├── firebase-service.js # Layanan Firebase Auth (Email/Google) & Cloud Firestore real-time
+│   ├── login.js            # Controller halaman login & daftar akun (login.html)
 │   ├── storage.js          # Penyimpanan LocalStorage, data simulasi, Export CSV & Backup JSON
 │   ├── charts.js           # Grafik Batang Arus Kas & Donut Kategori berbasis Canvas native
-│   └── app.js              # Logika utama (CRUD transaksi, filter, anggaran, sinkronisasi & UI state)
+│   └── app.js              # Logika utama dashboard (CRUD transaksi, filter, anggaran & UI state)
 └── README.md               # Dokumentasi proyek
 ```
 

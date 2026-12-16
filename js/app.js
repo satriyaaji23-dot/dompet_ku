@@ -16,6 +16,8 @@ import { ChartRenderer } from './charts.js';
 import { isFirebaseConfigured } from './firebase-config.js';
 import { FirebaseService } from './firebase-service.js';
 
+const LOCAL_MODE_KEY = 'dompetku_local_mode';
+
 const AppState = {
   mode: 'local', // 'local' | 'cloud'
   user: null,
@@ -26,8 +28,17 @@ const AppState = {
   budgets: {},
   selectedMonth: getLocalYearMonth(),
   activeTab: 'dashboard',
-  authMode: 'login',
 };
+
+function showAppContent() {
+  document.getElementById('appLoadingSplash').hidden = true;
+  document.getElementById('appLayout').hidden = false;
+}
+
+function goToLoginPage() {
+  sessionStorage.removeItem(LOCAL_MODE_KEY);
+  window.location.replace('login.html');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   initApp();
@@ -47,9 +58,19 @@ async function initApp() {
   populateFilterCategorySelect();
   bindEvents();
 
+  const preferLocal = sessionStorage.getItem(LOCAL_MODE_KEY) === '1';
   AppState.firebaseConfigured = isFirebaseConfigured();
 
   if (!AppState.firebaseConfigured) {
+    showAppContent();
+    loadLocalMode();
+    updateSyncStatusUI();
+    return;
+  }
+
+  if (preferLocal) {
+    AppState.firebaseReady = true;
+    showAppContent();
     loadLocalMode();
     updateSyncStatusUI();
     return;
@@ -60,6 +81,7 @@ async function initApp() {
   AppState.firebaseReady = initRes.ready;
 
   if (!initRes.ready) {
+    showAppContent();
     loadLocalMode();
     updateSyncStatusUI();
     showToast('Gagal memuat Firebase SDK, beralih ke Mode Lokal.');
@@ -94,7 +116,7 @@ function handleAuthStateChange(user) {
   if (user) {
     AppState.user = user;
     AppState.mode = 'cloud';
-    closeAuthOverlay();
+    showAppContent();
     updateSyncStatusUI();
 
     const unsubTx = FirebaseService.subscribeTransactions(
@@ -122,9 +144,7 @@ function handleAuthStateChange(user) {
     AppState.unsubscribers.push(unsubTx, unsubBudgets);
   } else {
     AppState.user = null;
-    loadLocalMode();
-    updateSyncStatusUI();
-    openAuthOverlay();
+    goToLoginPage();
   }
 }
 
@@ -214,10 +234,10 @@ function bindEvents() {
     if (AppState.mode === 'cloud' && AppState.user) {
       if (confirm('Keluar dari akun Firebase?')) {
         await FirebaseService.logout();
-        showToast('Anda telah keluar dari akun.');
+        goToLoginPage();
       }
     } else if (AppState.firebaseConfigured && AppState.firebaseReady) {
-      openAuthOverlay();
+      goToLoginPage();
     } else {
       switchTab('pengaturan');
       showToast('Isi konfigurasi Firebase di js/firebase-config.js terlebih dahulu.');
@@ -225,7 +245,7 @@ function bindEvents() {
   });
 
   document.getElementById('settingsAuthBtn').addEventListener('click', () => {
-    openAuthOverlay();
+    goToLoginPage();
   });
 
   document.getElementById('migrateLocalBtn').addEventListener('click', handleMigrateLocalData);
@@ -310,92 +330,10 @@ function bindEvents() {
   document.getElementById('loadDemoBtn').addEventListener('click', handleLoadDemo);
   document.getElementById('clearAllDataBtn').addEventListener('click', handleClearAllData);
 
-  // Event Auth Overlay
-  document.querySelectorAll('.auth-tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
-  });
-  document.getElementById('authForm').addEventListener('submit', handleAuthSubmit);
-  document.getElementById('googleLoginBtn').addEventListener('click', handleGoogleLogin);
-  document.getElementById('continueLocalBtn').addEventListener('click', () => {
-    closeAuthOverlay();
-    showToast('Berjalan dalam Mode Lokal.');
-  });
-
   // Re-render grafik saat ukuran jendela berubah
   window.addEventListener('resize', () => {
     if (AppState.activeTab === 'dashboard') renderCharts();
   });
-}
-
-/* Auth Overlay Helpers */
-function openAuthOverlay() {
-  const overlay = document.getElementById('authOverlay');
-  document.getElementById('authError').hidden = true;
-  overlay.classList.add('open');
-  overlay.setAttribute('aria-hidden', 'false');
-}
-
-function closeAuthOverlay() {
-  const overlay = document.getElementById('authOverlay');
-  overlay.classList.remove('open');
-  overlay.setAttribute('aria-hidden', 'true');
-}
-
-function setAuthMode(mode) {
-  AppState.authMode = mode;
-  document.querySelectorAll('.auth-tab-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.authMode === mode);
-  });
-  const isRegister = mode === 'register';
-  document.getElementById('authNameGroup').hidden = !isRegister;
-  document.getElementById('authName').required = isRegister;
-  document.getElementById('authSubmitBtn').textContent = isRegister ? 'Daftar & Masuk' : 'Masuk';
-  document.getElementById('authError').hidden = true;
-}
-
-async function handleAuthSubmit(e) {
-  e.preventDefault();
-  const submitBtn = document.getElementById('authSubmitBtn');
-  const errorEl = document.getElementById('authError');
-  const name = document.getElementById('authName').value.trim();
-  const email = document.getElementById('authEmail').value.trim();
-  const password = document.getElementById('authPassword').value;
-
-  errorEl.hidden = true;
-  submitBtn.disabled = true;
-
-  try {
-    if (AppState.authMode === 'register') {
-      await FirebaseService.registerWithEmail(name, email, password);
-      showToast('Akun berhasil dibuat!');
-    } else {
-      await FirebaseService.loginWithEmail(email, password);
-      showToast('Berhasil masuk!');
-    }
-    document.getElementById('authForm').reset();
-  } catch (err) {
-    errorEl.textContent = FirebaseService.formatAuthError(err);
-    errorEl.hidden = false;
-  } finally {
-    submitBtn.disabled = false;
-  }
-}
-
-async function handleGoogleLogin() {
-  const btn = document.getElementById('googleLoginBtn');
-  const errorEl = document.getElementById('authError');
-  errorEl.hidden = true;
-  btn.disabled = true;
-
-  try {
-    await FirebaseService.loginWithGoogle();
-    showToast('Berhasil masuk dengan Google!');
-  } catch (err) {
-    errorEl.textContent = FirebaseService.formatAuthError(err);
-    errorEl.hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
 }
 
 /* Tema & Navigasi */
