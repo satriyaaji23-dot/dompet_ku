@@ -1004,6 +1004,80 @@ input:focus, select:focus {
   cursor: not-allowed;
 }
 
+/* Export Excel Dropdown Menu di Riwayat Transaksi */
+.tx-card-header {
+  flex-wrap: wrap;
+}
+
+.btn-excel {
+  background: #10b981;
+  color: #ffffff;
+  border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.btn-excel:hover {
+  background: #059669;
+}
+
+.export-menu-wrap {
+  position: relative;
+}
+
+.export-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  min-width: 270px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  padding: 0.4rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.export-option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+
+.export-option:hover {
+  background: var(--surface-alt);
+}
+
+.export-option span {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.export-option small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.export-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0.25rem 0.4rem;
+}
+
 @media (max-width: 860px) {
   .auth-split {
     grid-template-columns: 1fr;
@@ -1043,4 +1117,9 @@ input:focus, select:focus {
   .filter-bar { grid-template-columns: 1fr; }
   .summary-grid { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
+  .export-dropdown {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 2rem);
+  }
 }

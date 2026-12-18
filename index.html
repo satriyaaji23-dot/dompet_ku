@@ -155,6 +155,43 @@
       <!-- TAB 2: TRANSAKSI -->
       <section id="tab-transaksi" class="tab-section">
         <div class="card">
+          <div class="card-header tx-card-header">
+            <div>
+              <h3>Riwayat Transaksi</h3>
+              <p class="subtitle" id="txCountBadge">0 transaksi ditampilkan</p>
+            </div>
+            <div class="export-menu-wrap" id="txExportMenuWrap">
+              <button
+                type="button"
+                id="txExportMenuBtn"
+                class="btn btn-excel"
+                aria-haspopup="true"
+                aria-expanded="false"
+              >
+                📊 Ekspor Excel ▾
+              </button>
+              <div class="export-dropdown" id="txExportDropdown" hidden>
+                <button type="button" class="export-option" data-export="filtered-xlsx">
+                  <span>Excel — Hasil Filter Ini (.xlsx)</span>
+                  <small>Sesuai pencarian &amp; filter aktif</small>
+                </button>
+                <button type="button" class="export-option" data-export="month-xlsx">
+                  <span>Excel — Semua Bulan Ini (.xlsx)</span>
+                  <small>Seluruh transaksi di periode terpilih</small>
+                </button>
+                <button type="button" class="export-option" data-export="all-xlsx">
+                  <span>Excel — Seluruh Periode (.xlsx)</span>
+                  <small>Semua riwayat transaksi tersimpan</small>
+                </button>
+                <div class="export-divider"></div>
+                <button type="button" class="export-option" data-export="filtered-csv">
+                  <span>Ekspor CSV — Hasil Filter (.csv)</span>
+                  <small>Format teks koma ringan</small>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="filter-bar">
             <input type="text" id="searchInput" placeholder="Cari deskripsi, kategori, atau metode..." />
             <select id="typeFilter">

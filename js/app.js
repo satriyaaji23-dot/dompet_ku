@@ -304,6 +304,34 @@ function bindEvents() {
     renderTransactionsTable();
   });
 
+  // Menu Ekspor Excel di Riwayat Transaksi
+  const exportBtn = document.getElementById('txExportMenuBtn');
+  const exportDropdown = document.getElementById('txExportDropdown');
+
+  exportBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = exportDropdown.hidden;
+    exportDropdown.hidden = !isHidden;
+    exportBtn.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  exportDropdown.addEventListener('click', (e) => {
+    const option = e.target.closest('button[data-export]');
+    if (!option) return;
+    closeExportDropdown();
+    handleTxExport(option.dataset.export);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#txExportMenuWrap')) {
+      closeExportDropdown();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeExportDropdown();
+  });
+
   // Simpan Anggaran (tombol & tekan Enter pada form)
   document.getElementById('saveBudgetsBtn').addEventListener('click', handleSaveBudgets);
   document.getElementById('budgetForm').addEventListener('submit', (e) => {
@@ -451,13 +479,12 @@ function renderRecentTransactions() {
     .join('');
 }
 
-function renderTransactionsTable() {
-  const tbody = document.getElementById('transactionsTableBody');
+function getFilteredTransactions() {
   const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
   const typeVal = document.getElementById('typeFilter').value;
   const catVal = document.getElementById('categoryFilter').value;
 
-  const filtered = getMonthTransactions().filter((tx) => {
+  return getMonthTransactions().filter((tx) => {
     if (typeVal !== 'all' && tx.type !== typeVal) return false;
     if (catVal !== 'all' && tx.category !== catVal) return false;
     if (keyword) {
@@ -470,6 +497,71 @@ function renderTransactionsTable() {
     }
     return true;
   });
+}
+
+function closeExportDropdown() {
+  const exportBtn = document.getElementById('txExportMenuBtn');
+  const exportDropdown = document.getElementById('txExportDropdown');
+  if (exportDropdown) exportDropdown.hidden = true;
+  if (exportBtn) exportBtn.setAttribute('aria-expanded', 'false');
+}
+
+async function handleTxExport(exportMode) {
+  let list = [];
+  let filenamePrefix = 'riwayat-transaksi';
+  let periodLabel = formatMonthLabel(AppState.selectedMonth);
+
+  if (exportMode === 'filtered-xlsx' || exportMode === 'filtered-csv') {
+    list = getFilteredTransactions();
+    filenamePrefix = `transaksi-${AppState.selectedMonth}-terfilter`;
+  } else if (exportMode === 'month-xlsx') {
+    list = getMonthTransactions();
+    filenamePrefix = `transaksi-${AppState.selectedMonth}`;
+  } else if (exportMode === 'all-xlsx') {
+    list = [...AppState.transactions];
+    filenamePrefix = 'transaksi-semua-periode';
+    periodLabel = 'Semua Periode';
+  }
+
+  if (list.length === 0) {
+    showToast('Tidak ada data transaksi untuk diekspor.');
+    return;
+  }
+
+  if (exportMode === 'filtered-csv') {
+    StorageService.exportToCSV(list, filenamePrefix);
+    showToast(`${list.length} transaksi berhasil diekspor ke CSV.`);
+    return;
+  }
+
+  const exportBtn = document.getElementById('txExportMenuBtn');
+  const originalText = exportBtn.textContent;
+  exportBtn.disabled = true;
+  exportBtn.textContent = '⏳ Menyiapkan Excel...';
+
+  try {
+    const res = await StorageService.exportToExcel(list, {
+      filenamePrefix,
+      periodLabel,
+    });
+    showToast(`${res.count} transaksi berhasil diekspor ke Excel (.${res.format}).`);
+  } catch (err) {
+    console.error('Gagal mengekspor Excel:', err);
+    showToast('Gagal mengekspor file Excel.');
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.textContent = originalText;
+  }
+}
+
+function renderTransactionsTable() {
+  const tbody = document.getElementById('transactionsTableBody');
+  const filtered = getFilteredTransactions();
+  const countBadge = document.getElementById('txCountBadge');
+
+  if (countBadge) {
+    countBadge.textContent = `${filtered.length} transaksi ditampilkan • ${formatMonthLabel(AppState.selectedMonth)}`;
+  }
 
   if (filtered.length === 0) {
     tbody.innerHTML = `

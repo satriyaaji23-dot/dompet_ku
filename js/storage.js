@@ -7,6 +7,46 @@ function csvEscape(val) {
   return `"${String(val ?? '').replace(/"/g, '""')}"`;
 }
 
+function escapeXmlHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const SHEETJS_CDN = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+let sheetJSPromise = null;
+
+function loadSheetJS() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('Lingkungan non-browser'));
+  }
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (sheetJSPromise) return sheetJSPromise;
+
+  sheetJSPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = SHEETJS_CDN;
+    script.async = true;
+    script.onload = () => {
+      if (window.XLSX) resolve(window.XLSX);
+      else {
+        sheetJSPromise = null;
+        reject(new Error('XLSX tidak tersedia setelah script dimuat'));
+      }
+    };
+    script.onerror = () => {
+      sheetJSPromise = null;
+      reject(new Error('Gagal memuat pustaka SheetJS'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return sheetJSPromise;
+}
+
 export const StorageService = {
   hasLocalData() {
     try {
@@ -87,7 +127,7 @@ export const StorageService = {
     return demo;
   },
 
-  exportToCSV(transactions) {
+  exportToCSV(transactions, filenamePrefix = 'laporan-keuangan') {
     const headers = ['Tanggal', 'Tipe', 'Kategori', 'Dompet', 'Deskripsi', 'Nominal'];
     const rows = transactions.map((t) => {
       const cat = getCategoryMeta(t.type, t.category).name;
@@ -104,7 +144,214 @@ export const StorageService = {
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    this._triggerDownload(blob, `laporan-keuangan-${getLocalDateString()}.csv`);
+    this._triggerDownload(blob, `${filenamePrefix}-${getLocalDateString()}.csv`);
+  },
+
+  async exportToExcel(transactions, options = {}) {
+    const {
+      filenamePrefix = 'riwayat-transaksi',
+      periodLabel = 'Semua Periode',
+    } = options;
+
+    const sorted = [...transactions].sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+    });
+
+    let totalIncome = 0;
+    let totalExpense = 0;
+    const categorySummaryMap = new Map();
+
+    const rowsData = sorted.map((tx, idx) => {
+      const amount = Number(tx.amount) || 0;
+      const isIncome = tx.type === 'income';
+      const incomeVal = isIncome ? amount : 0;
+      const expenseVal = isIncome ? 0 : amount;
+      const netVal = isIncome ? amount : -amount;
+      const catName = getCategoryMeta(tx.type, tx.category).name;
+      const tipeLabel = isIncome ? 'Pemasukan' : 'Pengeluaran';
+
+      totalIncome += incomeVal;
+      totalExpense += expenseVal;
+
+      const summaryKey = `${tx.type}:${catName}`;
+      const prev = categorySummaryMap.get(summaryKey) || {
+        typeLabel: tipeLabel,
+        categoryName: catName,
+        count: 0,
+        total: 0,
+      };
+      prev.count += 1;
+      prev.total += amount;
+      categorySummaryMap.set(summaryKey, prev);
+
+      return [
+        idx + 1,
+        tx.date || '',
+        tipeLabel,
+        catName,
+        tx.wallet || '',
+        tx.note || '',
+        incomeVal,
+        expenseVal,
+        netVal,
+      ];
+    });
+
+    const netBalance = totalIncome - totalExpense;
+    const dateStamp = getLocalDateString();
+
+    try {
+      const XLSX = await loadSheetJS();
+
+      const txHeaders = [
+        'No',
+        'Tanggal',
+        'Tipe',
+        'Kategori',
+        'Dompet / Metode',
+        'Deskripsi',
+        'Pemasukan (Rp)',
+        'Pengeluaran (Rp)',
+        'Nominal Bersih (Rp)',
+      ];
+      const txAoa = [
+        txHeaders,
+        ...rowsData,
+        [],
+        ['', '', '', '', '', 'TOTAL', totalIncome, totalExpense, netBalance],
+      ];
+
+      const wsTx = XLSX.utils.aoa_to_sheet(txAoa);
+      wsTx['!cols'] = [
+        { wch: 5 },
+        { wch: 13 },
+        { wch: 14 },
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 34 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 20 },
+      ];
+
+      // Format angka Rupiah di kolom Pemasukan, Pengeluaran, Nominal Bersih
+      const totalRowIndex = rowsData.length + 2; // 0=header, 1..n=data, n+1=blank, n+2=TOTAL
+      for (let r = 1; r <= totalRowIndex; r++) {
+        if (r === rowsData.length + 1) continue;
+        [6, 7, 8].forEach((c) => {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          if (wsTx[ref] && typeof wsTx[ref].v === 'number') {
+            wsTx[ref].z = '#,##0';
+          }
+        });
+      }
+
+      const categoryRows = [...categorySummaryMap.values()]
+        .sort((a, b) => b.total - a.total)
+        .map((item) => [item.typeLabel, item.categoryName, item.count, item.total]);
+
+      const summaryAoa = [
+        ['Ringkasan Laporan Keuangan DompetKu', ''],
+        ['Aplikasi', 'DompetKu'],
+        ['Periode', periodLabel],
+        ['Tanggal Ekspor', dateStamp],
+        ['Jumlah Transaksi', sorted.length],
+        ['Total Pemasukan (Rp)', totalIncome],
+        ['Total Pengeluaran (Rp)', totalExpense],
+        ['Saldo Bersih (Rp)', netBalance],
+        [],
+        ['Ringkasan per Kategori', '', '', ''],
+        ['Tipe', 'Kategori', 'Jumlah Transaksi', 'Total (Rp)'],
+        ...categoryRows,
+      ];
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+      wsSummary['!cols'] = [
+        { wch: 26 },
+        { wch: 26 },
+        { wch: 18 },
+        { wch: 20 },
+      ];
+      [5, 6, 7].forEach((r) => {
+        const ref = XLSX.utils.encode_cell({ r, c: 1 });
+        if (wsSummary[ref] && typeof wsSummary[ref].v === 'number') {
+          wsSummary[ref].z = '#,##0';
+        }
+      });
+      for (let r = 11; r < 11 + categoryRows.length; r++) {
+        const ref = XLSX.utils.encode_cell({ r, c: 3 });
+        if (wsSummary[ref] && typeof wsSummary[ref].v === 'number') {
+          wsSummary[ref].z = '#,##0';
+        }
+      }
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsTx, 'Riwayat Transaksi');
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
+
+      XLSX.writeFile(wb, `${filenamePrefix}-${dateStamp}.xlsx`);
+      return { format: 'xlsx', count: sorted.length };
+    } catch (err) {
+      console.warn('SheetJS tidak tersedia, menggunakan fallback .xls:', err);
+
+      const tableRowsHtml = rowsData
+        .map(
+          (row) => `
+          <tr>
+            <td>${row[0]}</td>
+            <td>${escapeXmlHtml(row[1])}</td>
+            <td>${escapeXmlHtml(row[2])}</td>
+            <td>${escapeXmlHtml(row[3])}</td>
+            <td>${escapeXmlHtml(row[4])}</td>
+            <td>${escapeXmlHtml(row[5])}</td>
+            <td>${row[6]}</td>
+            <td>${row[7]}</td>
+            <td>${row[8]}</td>
+          </tr>`
+        )
+        .join('');
+
+      const htmlDoc = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8"></head>
+<body>
+  <table border="1">
+    <thead>
+      <tr>
+        <th colspan="9">Laporan Riwayat Transaksi DompetKu — ${escapeXmlHtml(periodLabel)}</th>
+      </tr>
+      <tr>
+        <th>No</th>
+        <th>Tanggal</th>
+        <th>Tipe</th>
+        <th>Kategori</th>
+        <th>Dompet / Metode</th>
+        <th>Deskripsi</th>
+        <th>Pemasukan (Rp)</th>
+        <th>Pengeluaran (Rp)</th>
+        <th>Nominal Bersih (Rp)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${tableRowsHtml}
+      <tr>
+        <td colspan="6"><strong>TOTAL</strong></td>
+        <td><strong>${totalIncome}</strong></td>
+        <td><strong>${totalExpense}</strong></td>
+        <td><strong>${netBalance}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob([htmlDoc], {
+        type: 'application/vnd.ms-excel;charset=utf-8;',
+      });
+      this._triggerDownload(blob, `${filenamePrefix}-${dateStamp}.xls`);
+      return { format: 'xls', count: sorted.length };
+    }
   },
 
   exportToJSON(transactions, budgets) {
