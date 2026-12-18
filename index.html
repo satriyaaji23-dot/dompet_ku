@@ -2,7 +2,7 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>DompetKu — Monitoring & Pengaturan Keuangan</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -18,11 +18,14 @@
     <!-- Sidebar Navigasi -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-logo">Rp</div>
-        <div>
-          <h1>DompetKu</h1>
-          <span>Monitoring Keuangan</span>
+        <div class="brand-main">
+          <div class="brand-logo">Rp</div>
+          <div>
+            <h1>DompetKu</h1>
+            <span>Monitoring Keuangan</span>
+          </div>
         </div>
+        <button type="button" id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Tutup menu">✕</button>
       </div>
 
       <nav class="nav-menu">
@@ -366,6 +369,30 @@
         </div>
       </section>
     </main>
+
+    <!-- Navigasi Bawah Khusus Mobile -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi bawah">
+      <button type="button" class="bottom-nav-item active" data-tab="dashboard">
+        <span>📊</span>
+        <small>Home</small>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="transaksi">
+        <span>💸</span>
+        <small>Transaksi</small>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="anggaran">
+        <span>🎯</span>
+        <small>Anggaran</small>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="hutang">
+        <span>💳</span>
+        <small>Hutang</small>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="pengaturan">
+        <span>⚙️</span>
+        <small>Data</small>
+      </button>
+    </nav>
   </div>
 
   <!-- Modal Tambah / Edit Transaksi -->

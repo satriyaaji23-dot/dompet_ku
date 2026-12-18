@@ -15,10 +15,14 @@ function escapeChartText(str) {
 export const ChartRenderer = {
   drawCashflowBarChart(canvas, transactions, selectedMonth) {
     if (!canvas) return;
+    const containerWidth = canvas.parentElement?.clientWidth || 0;
+    if (!containerWidth) return;
+
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
-    const width = canvas.parentElement?.clientWidth || 560;
-    const height = 250;
+    const width = containerWidth;
+    const isCompact = width < 420;
+    const height = isCompact ? 220 : 250;
 
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -60,15 +64,15 @@ export const ChartRenderer = {
     const gridColor = isDark ? '#1e293b' : '#e2e8f0';
     const textColor = isDark ? '#94a3b8' : '#64748b';
 
-    const padLeft = 58;
-    const padRight = 16;
+    const padLeft = isCompact ? 44 : 58;
+    const padRight = isCompact ? 10 : 16;
     const padTop = 18;
-    const padBottom = 32;
+    const padBottom = 30;
     const chartW = width - padLeft - padRight;
     const chartH = height - padTop - padBottom;
 
     // Garis Grid Horizontal
-    ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = `${isCompact ? 10 : 11}px -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.fillStyle = textColor;
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
@@ -82,18 +86,20 @@ export const ChartRenderer = {
       ctx.lineTo(width - padRight, y);
       ctx.stroke();
 
-      const shortVal = val >= 1000000
+      const shortVal = val >= 1000000000
+        ? (val / 1000000000).toFixed(1) + 'M'
+        : val >= 1000000
         ? (val / 1000000).toFixed(1) + 'jt'
         : val >= 1000
         ? Math.round(val / 1000) + 'rb'
         : '0';
       ctx.textAlign = 'right';
-      ctx.fillText(shortVal, padLeft - 8, y + 4);
+      ctx.fillText(shortVal, padLeft - 6, y + 4);
     }
 
     // Batang per bulan
     const groupW = chartW / months.length;
-    const barW = Math.min(22, groupW * 0.28);
+    const barW = Math.min(isCompact ? 16 : 22, groupW * 0.28);
 
     months.forEach((m, idx) => {
       const centerX = padLeft + groupW * idx + groupW / 2;
@@ -119,7 +125,8 @@ export const ChartRenderer = {
   drawCategoryDonutChart(canvas, legendEl, expenseTransactions) {
     if (!canvas || !legendEl) return;
     const ctx = canvas.getContext('2d');
-    const size = 210;
+    const parentW = canvas.parentElement?.clientWidth || 210;
+    const size = Math.min(210, Math.max(168, parentW - 24));
     const dpr = window.devicePixelRatio || 1;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
@@ -145,8 +152,8 @@ export const ChartRenderer = {
 
     const cx = size / 2;
     const cy = size / 2;
-    const outerR = 88;
-    const innerR = 54;
+    const outerR = Math.round(size * (88 / 210));
+    const innerR = Math.round(size * (54 / 210));
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
 
     if (grandTotal === 0) {

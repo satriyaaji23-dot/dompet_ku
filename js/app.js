@@ -25,11 +25,17 @@ const AppState = {
   firebaseReady: false,
   unsubscribers: [],
   transactions: [],
-  budgets: {},
+  budgets: { ...APP_CONFIG.DEFAULT_BUDGETS },
   debts: [],
   selectedMonth: getLocalYearMonth(),
   activeTab: 'dashboard',
 };
+
+function syncBodyScrollLock() {
+  const sidebarOpen = document.getElementById('sidebar')?.classList.contains('open');
+  const modalOpen = Boolean(document.querySelector('.modal-overlay.open'));
+  document.body.classList.toggle('no-scroll', Boolean(sidebarOpen || modalOpen));
+}
 
 function showAppContent() {
   document.getElementById('appLoadingSplash').hidden = true;
@@ -121,6 +127,7 @@ function handleAuthStateChange(user) {
     AppState.mode = 'cloud';
     showAppContent();
     updateSyncStatusUI();
+    renderAll();
 
     const unsubTx = FirebaseService.subscribeTransactions(
       user.uid,
@@ -219,14 +226,21 @@ function toggleMobileSidebar(forceOpen = null) {
   const shouldOpen = forceOpen !== null ? forceOpen : !sidebar.classList.contains('open');
   sidebar.classList.toggle('open', shouldOpen);
   backdrop.classList.toggle('open', shouldOpen);
+  syncBodyScrollLock();
 }
 
 function bindEvents() {
-  // Navigasi Sidebar
+  // Navigasi Sidebar & Bottom Nav Mobile
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       switchTab(btn.dataset.tab);
       toggleMobileSidebar(false);
+    });
+  });
+
+  document.querySelectorAll('.bottom-nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.dataset.tab);
     });
   });
 
@@ -235,9 +249,12 @@ function bindEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.goTab));
   });
 
-  // Toggle sidebar mobile & backdrop
+  // Toggle sidebar mobile, tombol tutup & backdrop
   document.getElementById('menuToggle').addEventListener('click', () => {
     toggleMobileSidebar();
+  });
+  document.getElementById('closeSidebarBtn').addEventListener('click', () => {
+    toggleMobileSidebar(false);
   });
   document.getElementById('sidebarBackdrop').addEventListener('click', () => {
     toggleMobileSidebar(false);
@@ -308,8 +325,9 @@ function bindEvents() {
   });
 
   // Filter halaman Transaksi
-  ['searchInput', 'typeFilter', 'categoryFilter'].forEach((id) => {
-    document.getElementById(id).addEventListener('input', renderTransactionsTable);
+  document.getElementById('searchInput').addEventListener('input', renderTransactionsTable);
+  ['typeFilter', 'categoryFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', renderTransactionsTable);
   });
 
   document.getElementById('resetFiltersBtn').addEventListener('click', () => {
@@ -344,7 +362,13 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeExportDropdown();
+    if (e.key === 'Escape') {
+      closeExportDropdown();
+      closeModal();
+      closeDebtModal();
+      closeDebtPayModal();
+      toggleMobileSidebar(false);
+    }
   });
 
   // Simpan Anggaran (tombol & tekan Enter pada form)
@@ -377,8 +401,9 @@ function bindEvents() {
     document.getElementById('payAmount').value = remaining;
   });
 
-  ['debtSearchInput', 'debtProviderFilter', 'debtStatusFilter'].forEach((id) => {
-    document.getElementById(id).addEventListener('input', renderDebtSection);
+  document.getElementById('debtSearchInput').addEventListener('input', renderDebtSection);
+  ['debtProviderFilter', 'debtStatusFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', renderDebtSection);
   });
 
   document.getElementById('resetDebtFiltersBtn').addEventListener('click', () => {
@@ -422,10 +447,16 @@ function bindEvents() {
   document.getElementById('loadDemoBtn').addEventListener('click', handleLoadDemo);
   document.getElementById('clearAllDataBtn').addEventListener('click', handleClearAllData);
 
-  // Re-render grafik saat ukuran jendela berubah
-  window.addEventListener('resize', () => {
-    if (AppState.activeTab === 'dashboard') renderCharts();
-  });
+  // Re-render grafik saat ukuran jendela / orientasi layar berubah
+  let resizeTimer;
+  const scheduleChartRedraw = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (AppState.activeTab === 'dashboard') renderCharts();
+    }, 120);
+  };
+  window.addEventListener('resize', scheduleChartRedraw);
+  window.addEventListener('orientationchange', scheduleChartRedraw);
 }
 
 /* Tema & Navigasi */
@@ -438,6 +469,9 @@ function applyTheme(theme) {
 function switchTab(tabName) {
   AppState.activeTab = tabName;
   document.querySelectorAll('.nav-item').forEach((el) => {
+    el.classList.toggle('active', el.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.bottom-nav-item').forEach((el) => {
     el.classList.toggle('active', el.dataset.tab === tabName);
   });
   document.querySelectorAll('.tab-section').forEach((sec) => {
@@ -454,8 +488,12 @@ function switchTab(tabName) {
 
   document.getElementById('pageTitle').textContent = titles[tabName][0];
   document.getElementById('pageSubtitle').textContent = titles[tabName][1];
+  toggleMobileSidebar(false);
+  window.scrollTo({ top: 0, behavior: 'auto' });
 
-  if (tabName === 'dashboard') renderCharts();
+  if (tabName === 'dashboard') {
+    requestAnimationFrame(() => renderCharts());
+  }
 }
 
 function getMonthTransactions() {
@@ -632,7 +670,7 @@ function renderTransactionsTable() {
 
   if (filtered.length === 0) {
     tbody.innerHTML = `
-      <tr>
+      <tr class="empty-row">
         <td colspan="6" class="empty-state">Tidak ada transaksi yang cocok dengan filter.</td>
       </tr>
     `;
@@ -646,12 +684,12 @@ function renderTransactionsTable() {
       const safeId = escapeHtml(tx.id);
       return `
         <tr>
-          <td>${formatDateID(tx.date)}</td>
-          <td><strong>${escapeHtml(tx.note)}</strong></td>
-          <td>${cat.icon} ${escapeHtml(cat.name)}</td>
-          <td>${escapeHtml(tx.wallet)}</td>
-          <td class="text-right tx-amount ${tx.type}">${sign}${formatRupiah(tx.amount)}</td>
-          <td class="text-center">
+          <td data-label="Tanggal">${formatDateID(tx.date)}</td>
+          <td data-label="Deskripsi"><strong>${escapeHtml(tx.note)}</strong></td>
+          <td data-label="Kategori">${cat.icon} ${escapeHtml(cat.name)}</td>
+          <td data-label="Dompet">${escapeHtml(tx.wallet)}</td>
+          <td data-label="Nominal" class="text-right tx-amount ${tx.type}">${sign}${formatRupiah(tx.amount)}</td>
+          <td data-label="Aksi" class="text-center">
             <div class="action-btns">
               <button type="button" class="btn btn-outline btn-sm" data-action="edit" data-id="${safeId}">Edit</button>
               <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${safeId}">Hapus</button>
@@ -748,6 +786,18 @@ async function handleSaveBudgets() {
 }
 
 /* Modal & CRUD */
+function ensureSelectOption(selectEl, value) {
+  if (!selectEl || !value) return;
+  const exists = [...selectEl.options].some((opt) => opt.value === value);
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value;
+    selectEl.appendChild(opt);
+  }
+  selectEl.value = value;
+}
+
 function openModal(tx = null) {
   const modal = document.getElementById('txModal');
   document.getElementById('modalTitle').textContent = tx ? 'Edit Transaksi' : 'Tambah Transaksi';
@@ -757,22 +807,25 @@ function openModal(tx = null) {
   document.getElementById('txNote').value = tx ? tx.note : '';
 
   setModalType(tx ? tx.type : 'expense');
+  const catSelect = document.getElementById('txCategory');
   const walletSelect = document.getElementById('txWallet');
   if (tx) {
-    document.getElementById('txCategory').value = tx.category;
-    walletSelect.value = tx.wallet;
+    ensureSelectOption(catSelect, tx.category);
+    ensureSelectOption(walletSelect, tx.wallet);
   } else {
     walletSelect.selectedIndex = 0;
   }
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
+  syncBodyScrollLock();
 }
 
 function closeModal() {
   const modal = document.getElementById('txModal');
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
+  syncBodyScrollLock();
 }
 
 function setModalType(type) {
@@ -983,7 +1036,12 @@ function openDebtModal(debt = null) {
   const modal = document.getElementById('debtModal');
   document.getElementById('debtModalTitle').textContent = debt ? 'Edit Hutang / PayLater' : 'Tambah Hutang / PayLater';
   document.getElementById('debtId').value = debt ? debt.id : '';
-  document.getElementById('debtProvider').value = debt ? debt.provider : APP_CONFIG.DEBT_PROVIDERS[0];
+  const providerSelect = document.getElementById('debtProvider');
+  if (debt) {
+    ensureSelectOption(providerSelect, debt.provider);
+  } else {
+    providerSelect.value = APP_CONFIG.DEBT_PROVIDERS[0];
+  }
   document.getElementById('debtDueDate').value = debt ? debt.dueDate : getLocalDateString();
   document.getElementById('debtTitle').value = debt ? debt.title : '';
   document.getElementById('debtTotalAmount').value = debt ? debt.totalAmount : '';
@@ -993,12 +1051,14 @@ function openDebtModal(debt = null) {
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
+  syncBodyScrollLock();
 }
 
 function closeDebtModal() {
   const modal = document.getElementById('debtModal');
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
+  syncBodyScrollLock();
 }
 
 async function persistDebts(nextList) {
@@ -1073,12 +1133,14 @@ function openDebtPayModal(debtId) {
   const modal = document.getElementById('debtPayModal');
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
+  syncBodyScrollLock();
 }
 
 function closeDebtPayModal() {
   const modal = document.getElementById('debtPayModal');
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
+  syncBodyScrollLock();
 }
 
 async function handleDebtPaySubmit(e) {
