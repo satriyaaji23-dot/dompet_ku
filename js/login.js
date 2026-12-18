@@ -4,6 +4,7 @@
 import { StorageService } from './storage.js';
 import { isFirebaseConfigured } from './firebase-config.js';
 import { FirebaseService } from './firebase-service.js';
+import { initPWA } from './pwa.js';
 
 const LOCAL_MODE_KEY = 'dompetku_local_mode';
 let authMode = 'login';
@@ -20,6 +21,7 @@ async function initLoginPage() {
   }
 
   bindLoginEvents();
+  initPWA();
 
   if (!isFirebaseConfigured()) {
     showLoginScreen();

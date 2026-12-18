@@ -15,6 +15,7 @@ import { StorageService } from './storage.js';
 import { ChartRenderer } from './charts.js';
 import { isFirebaseConfigured } from './firebase-config.js';
 import { FirebaseService } from './firebase-service.js';
+import { initPWA } from './pwa.js';
 
 const LOCAL_MODE_KEY = 'dompetku_local_mode';
 
@@ -65,6 +66,15 @@ async function initApp() {
   populateFilterCategorySelect();
   populateDebtProviderSelect();
   bindEvents();
+
+  initPWA({
+    onInstalled: () => showToast('DompetKu berhasil dipasang di perangkat Anda!'),
+  });
+
+  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  if (['dashboard', 'transaksi', 'anggaran', 'hutang', 'pengaturan'].includes(urlTab)) {
+    switchTab(urlTab);
+  }
 
   const preferLocal = sessionStorage.getItem(LOCAL_MODE_KEY) === '1';
   AppState.firebaseConfigured = isFirebaseConfigured();

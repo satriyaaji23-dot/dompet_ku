@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DompetKu" />
   <title>DompetKu — Monitoring & Pengaturan Keuangan</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -54,6 +61,10 @@
             ☁️ Setup Firebase
           </button>
         </div>
+
+        <button type="button" id="installAppBtn" data-install-app class="btn btn-primary btn-full" hidden>
+          📲 Install Aplikasi
+        </button>
 
         <button id="themeToggle" class="btn btn-outline btn-full">
           🌙 Mode Gelap
@@ -364,6 +375,14 @@
             <div class="btn-group-vertical">
               <button id="loadDemoBtn" class="btn btn-outline">✨ Muat Data Simulasi</button>
               <button id="clearAllDataBtn" class="btn btn-danger">🗑️ Hapus Semua Data</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Pasang Aplikasi di HP (PWA / APK)</h3>
+            <p class="subtitle">Buka di Chrome Android lalu pilih <strong>Install app</strong> untuk akses layar penuh seperti aplikasi native, atau bungkus URL Vercel ini menjadi file <strong>.apk</strong> di PWABuilder.</p>
+            <div class="btn-group-vertical">
+              <button type="button" id="installAppSettingsBtn" data-install-app class="btn btn-primary" hidden>📲 Install ke Layar Utama</button>
             </div>
           </div>
         </div>

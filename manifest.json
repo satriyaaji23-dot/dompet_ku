@@ -1,0 +1,56 @@
+{
+  "id": "/",
+  "name": "DompetKu — Monitoring Keuangan",
+  "short_name": "DompetKu",
+  "description": "Aplikasi monitoring keuangan pribadi, anggaran bulanan, dan catatan hutang/PayLater dengan sinkronisasi Cloud Firestore.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0b1120",
+  "theme_color": "#2563eb",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Riwayat Transaksi",
+      "short_name": "Transaksi",
+      "url": "/?tab=transaksi",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Hutang & PayLater",
+      "short_name": "Hutang",
+      "url": "/?tab=hutang",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Anggaran Bulanan",
+      "short_name": "Anggaran",
+      "url": "/?tab=anggaran",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

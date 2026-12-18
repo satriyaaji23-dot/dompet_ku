@@ -6,19 +6,23 @@ Aplikasi web monitoring keuangan pribadi yang ringan, responsif, dan modular. Di
 
 ```text
 monitoring-keuangan/
-├── index.html              # Halaman utama aplikasi (Dashboard, Transaksi, Anggaran, Backup)
+├── index.html              # Halaman utama aplikasi (Dashboard, Transaksi, Anggaran, Hutang, Backup)
 ├── login.html              # Halaman login & pendaftaran akun Firebase tersendiri
+├── manifest.json           # Web App Manifest (PWA & PWABuilder Android APK)
+├── sw.js                   # Service Worker untuk install app & cache shell offline
 ├── firestore.rules         # Aturan keamanan Cloud Firestore per pengguna
+├── icons/                  # Ikon aplikasi PNG (192x192, 512x512, maskable, apple-touch-icon)
 ├── css/
 │   └── style.css           # Styling modern, responsif mobile/desktop, & Dark/Light Mode
 ├── js/
-│   ├── config.js           # Daftar kategori, dompet/rekening, formatter Rupiah (IDR), & tanggal lokal
+│   ├── config.js           # Daftar kategori, dompet/rekening, penyedia PayLater, formatter Rupiah & tanggal
 │   ├── firebase-config.js  # Konfigurasi project Firebase Web App
 │   ├── firebase-service.js # Layanan Firebase Auth (Email/Google) & Cloud Firestore real-time
 │   ├── login.js            # Controller halaman login & daftar akun (login.html)
-│   ├── storage.js          # Penyimpanan LocalStorage, data simulasi, Export CSV & Backup JSON
+│   ├── pwa.js              # Registrasi Service Worker & tombol Install Aplikasi
+│   ├── storage.js          # Penyimpanan LocalStorage, Ekspor Excel/CSV & Backup JSON
 │   ├── charts.js           # Grafik Batang Arus Kas & Donut Kategori berbasis Canvas native
-│   └── app.js              # Logika utama dashboard (CRUD transaksi, filter, anggaran & UI state)
+│   └── app.js              # Logika utama dashboard (CRUD transaksi, hutang/PayLater, anggaran & UI)
 └── README.md               # Dokumentasi proyek
 ```
 
