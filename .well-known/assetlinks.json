@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.dompetku_eight_beryl.twa",
+      "sha256_cert_fingerprints": [
+        "C6:70:76:A2:08:15:67:C9:45:34:FC:CA:B3:94:8C:17:0D:23:69:B7:34:88:F9:76:6D:C6:84:36:60:E6:A5:C5"
+      ]
+    }
+  }
+]
