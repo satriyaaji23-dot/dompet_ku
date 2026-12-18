@@ -50,13 +50,32 @@ function loadSheetJS() {
 export const StorageService = {
   hasLocalData() {
     try {
-      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY_TX);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0;
+      const rawTx = localStorage.getItem(APP_CONFIG.STORAGE_KEY_TX);
+      const parsedTx = rawTx ? JSON.parse(rawTx) : [];
+      if (Array.isArray(parsedTx) && parsedTx.length > 0) return true;
+
+      const rawDebts = localStorage.getItem(APP_CONFIG.STORAGE_KEY_DEBTS);
+      const parsedDebts = rawDebts ? JSON.parse(rawDebts) : [];
+      return Array.isArray(parsedDebts) && parsedDebts.length > 0;
     } catch {
       return false;
     }
+  },
+
+  getDebts() {
+    try {
+      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY_DEBTS);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error('Gagal membaca data hutang:', e);
+      return [];
+    }
+  },
+
+  saveDebts(list) {
+    localStorage.setItem(APP_CONFIG.STORAGE_KEY_DEBTS, JSON.stringify(list));
   },
 
   getTransactions() {
@@ -354,12 +373,141 @@ export const StorageService = {
     }
   },
 
-  exportToJSON(transactions, budgets) {
+  async exportDebtsToExcel(debts) {
+    const dateStamp = getLocalDateString();
+    const filenamePrefix = 'daftar-hutang-paylater';
+    let totalAmountAll = 0;
+    let totalPaidAll = 0;
+    let totalRemainingAll = 0;
+
+    const rowsData = debts.map((d, idx) => {
+      const total = Math.max(0, Number(d.totalAmount) || 0);
+      const paid = Math.min(total, Math.max(0, Number(d.paidAmount) || 0));
+      const remaining = Math.max(0, total - paid);
+      const status = remaining <= 0 ? 'Lunas' : 'Belum Lunas';
+
+      totalAmountAll += total;
+      totalPaidAll += paid;
+      totalRemainingAll += remaining;
+
+      return [
+        idx + 1,
+        d.provider || '-',
+        d.title || '-',
+        total,
+        paid,
+        remaining,
+        d.dueDate || '-',
+        status,
+        d.installmentNote || '-',
+        d.note || '-',
+      ];
+    });
+
+    const headers = [
+      'No',
+      'Penyedia / Platform',
+      'Nama Tagihan',
+      'Total Tagihan (Rp)',
+      'Sudah Dibayar (Rp)',
+      'Sisa Tagihan (Rp)',
+      'Jatuh Tempo',
+      'Status',
+      'Cicilan / Tenor',
+      'Catatan',
+    ];
+
+    try {
+      const XLSX = await loadSheetJS();
+      const aoa = [
+        headers,
+        ...rowsData,
+        [],
+        ['', '', 'TOTAL', totalAmountAll, totalPaidAll, totalRemainingAll, '', '', '', ''],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 5 },
+        { wch: 24 },
+        { wch: 26 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 20 },
+        { wch: 28 },
+      ];
+      const totalRowIndex = rowsData.length + 2;
+      for (let r = 1; r <= totalRowIndex; r++) {
+        if (r === rowsData.length + 1) continue;
+        [3, 4, 5].forEach((c) => {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          if (ws[ref] && typeof ws[ref].v === 'number') {
+            ws[ref].z = '#,##0';
+          }
+        });
+      }
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Hutang & PayLater');
+      XLSX.writeFile(wb, `${filenamePrefix}-${dateStamp}.xlsx`);
+      return { format: 'xlsx', count: debts.length };
+    } catch (err) {
+      console.warn('SheetJS tidak tersedia, menggunakan fallback .xls:', err);
+      const bodyRows = rowsData
+        .map(
+          (row) => `
+          <tr>
+            <td>${row[0]}</td>
+            <td>${escapeXmlHtml(row[1])}</td>
+            <td>${escapeXmlHtml(row[2])}</td>
+            <td>${row[3]}</td>
+            <td>${row[4]}</td>
+            <td>${row[5]}</td>
+            <td>${escapeXmlHtml(row[6])}</td>
+            <td>${escapeXmlHtml(row[7])}</td>
+            <td>${escapeXmlHtml(row[8])}</td>
+            <td>${escapeXmlHtml(row[9])}</td>
+          </tr>`
+        )
+        .join('');
+
+      const htmlDoc = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8"></head>
+<body>
+  <table border="1">
+    <thead>
+      <tr><th colspan="10">Daftar Hutang &amp; PayLater DompetKu</th></tr>
+      <tr>${headers.map((h) => `<th>${escapeXmlHtml(h)}</th>`).join('')}</tr>
+    </thead>
+    <tbody>
+      ${bodyRows}
+      <tr>
+        <td colspan="3"><strong>TOTAL</strong></td>
+        <td><strong>${totalAmountAll}</strong></td>
+        <td><strong>${totalPaidAll}</strong></td>
+        <td><strong>${totalRemainingAll}</strong></td>
+        <td colspan="4"></td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob([htmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      this._triggerDownload(blob, `${filenamePrefix}-${dateStamp}.xls`);
+      return { format: 'xls', count: debts.length };
+    }
+  },
+
+  exportToJSON(transactions, budgets, debts = []) {
     const payload = {
       exportedAt: new Date().toISOString(),
       app: 'DompetKu',
       transactions,
       budgets,
+      debts,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     this._triggerDownload(blob, `backup-dompetku-${getLocalDateString()}.json`);

@@ -38,6 +38,48 @@ function sanitizeTxPayload(tx, existingCreatedAt = null) {
   };
 }
 
+function sanitizeDebtItem(debt) {
+  const now = Date.now();
+  const totalAmount = Math.max(0, Number(debt.totalAmount) || 0);
+  const paidAmount = Math.min(totalAmount, Math.max(0, Number(debt.paidAmount) || 0));
+  const payments = Array.isArray(debt.payments)
+    ? debt.payments.map((p) => ({
+        amount: Math.max(0, Number(p?.amount) || 0),
+        date: String(p?.date || ''),
+        wallet: String(p?.wallet || ''),
+      }))
+    : [];
+
+  return {
+    id: String(debt.id || `debt-${now}`),
+    provider: String(debt.provider || 'PayLater / Hutang Lainnya'),
+    title: String(debt.title || '').trim(),
+    totalAmount,
+    paidAmount,
+    dueDate: String(debt.dueDate || ''),
+    installmentNote: String(debt.installmentNote || '').trim(),
+    note: String(debt.note || '').trim(),
+    payments,
+    createdAt: Number(debt.createdAt) || now,
+    updatedAt: now,
+  };
+}
+
+function sortDebts(list) {
+  return [...list].sort((a, b) => {
+    const aPaid = (Number(a.totalAmount) || 0) - (Number(a.paidAmount) || 0) <= 0;
+    const bPaid = (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0) <= 0;
+    if (aPaid !== bPaid) return aPaid ? 1 : -1;
+
+    const aDue = a.dueDate || '9999-12-31';
+    const bDue = b.dueDate || '9999-12-31';
+    const dueCmp = aDue.localeCompare(bDue);
+    if (dueCmp !== 0) return dueCmp;
+
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  });
+}
+
 async function commitBatchedOperations(operations) {
   for (let i = 0; i < operations.length; i += MAX_BATCH_OPS) {
     const chunk = operations.slice(i, i + MAX_BATCH_OPS);
@@ -181,6 +223,33 @@ export const FirebaseService = {
     );
   },
 
+  subscribeDebts(uid, onData, onError) {
+    const docRef = firestoreModule.doc(db, 'users', uid, 'settings', 'debts');
+    return firestoreModule.onSnapshot(
+      docRef,
+      (snap) => {
+        const items = snap.exists() && Array.isArray(snap.data()?.items)
+          ? snap.data().items.map(sanitizeDebtItem)
+          : [];
+        onData(sortDebts(items));
+      },
+      (err) => {
+        console.error('Error listener hutang Firestore:', err);
+        if (onError) onError(err);
+      }
+    );
+  },
+
+  async saveDebts(uid, debts) {
+    const docRef = firestoreModule.doc(db, 'users', uid, 'settings', 'debts');
+    const cleanItems = Array.isArray(debts) ? debts.map(sanitizeDebtItem) : [];
+    await firestoreModule.setDoc(
+      docRef,
+      { items: cleanItems, updatedAt: Date.now() },
+      { merge: true }
+    );
+  },
+
   async clearAllTransactions(uid) {
     const colRef = firestoreModule.collection(db, 'users', uid, 'transactions');
     const snap = await firestoreModule.getDocs(colRef);
@@ -213,7 +282,7 @@ export const FirebaseService = {
     }
   },
 
-  async migrateLocalData(uid, transactions = [], budgets = null) {
+  async migrateLocalData(uid, transactions = [], budgets = null, debts = []) {
     const colRef = firestoreModule.collection(db, 'users', uid, 'transactions');
     const ops = [];
 
@@ -232,6 +301,17 @@ export const FirebaseService = {
         batch.set(
           budgetRef,
           { limits: budgets, updatedAt: Date.now() },
+          { merge: true }
+        )
+      );
+    }
+
+    if (Array.isArray(debts) && debts.length > 0) {
+      const debtsRef = firestoreModule.doc(db, 'users', uid, 'settings', 'debts');
+      ops.push((batch) =>
+        batch.set(
+          debtsRef,
+          { items: debts.map(sanitizeDebtItem), updatedAt: Date.now() },
           { merge: true }
         )
       );

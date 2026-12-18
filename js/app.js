@@ -26,6 +26,7 @@ const AppState = {
   unsubscribers: [],
   transactions: [],
   budgets: {},
+  debts: [],
   selectedMonth: getLocalYearMonth(),
   activeTab: 'dashboard',
 };
@@ -56,6 +57,7 @@ async function initApp() {
 
   populateWalletSelect();
   populateFilterCategorySelect();
+  populateDebtProviderSelect();
   bindEvents();
 
   const preferLocal = sessionStorage.getItem(LOCAL_MODE_KEY) === '1';
@@ -96,6 +98,7 @@ function loadLocalMode() {
   AppState.mode = 'local';
   AppState.transactions = StorageService.getTransactions();
   AppState.budgets = StorageService.getBudgets();
+  AppState.debts = StorageService.getDebts();
   renderAll();
 }
 
@@ -141,7 +144,19 @@ function handleAuthStateChange(user) {
       }
     );
 
-    AppState.unsubscribers.push(unsubTx, unsubBudgets);
+    const unsubDebts = FirebaseService.subscribeDebts(
+      user.uid,
+      (debts) => {
+        AppState.debts = debts;
+        renderDashboardDebtBanner();
+        renderDebtSection();
+      },
+      (err) => {
+        showToast('Gagal memuat daftar hutang: ' + (err?.message || 'Periksa aturan Firestore.'));
+      }
+    );
+
+    AppState.unsubscribers.push(unsubTx, unsubBudgets, unsubDebts);
   } else {
     AppState.user = null;
     goToLoginPage();
@@ -339,6 +354,55 @@ function bindEvents() {
     handleSaveBudgets();
   });
 
+  // Hutang & PayLater
+  document.getElementById('openAddDebtModalBtn').addEventListener('click', () => openDebtModal());
+  document.getElementById('closeDebtModalBtn').addEventListener('click', closeDebtModal);
+  document.getElementById('cancelDebtModalBtn').addEventListener('click', closeDebtModal);
+  document.getElementById('debtModal').addEventListener('click', (e) => {
+    if (e.target.id === 'debtModal') closeDebtModal();
+  });
+  document.getElementById('debtForm').addEventListener('submit', handleDebtSubmit);
+
+  document.getElementById('closeDebtPayModalBtn').addEventListener('click', closeDebtPayModal);
+  document.getElementById('cancelDebtPayModalBtn').addEventListener('click', closeDebtPayModal);
+  document.getElementById('debtPayModal').addEventListener('click', (e) => {
+    if (e.target.id === 'debtPayModal') closeDebtPayModal();
+  });
+  document.getElementById('debtPayForm').addEventListener('submit', handleDebtPaySubmit);
+  document.getElementById('payFullBtn').addEventListener('click', () => {
+    const id = document.getElementById('payDebtId').value;
+    const debt = AppState.debts.find((d) => d.id === id);
+    if (!debt) return;
+    const remaining = Math.max(0, (Number(debt.totalAmount) || 0) - (Number(debt.paidAmount) || 0));
+    document.getElementById('payAmount').value = remaining;
+  });
+
+  ['debtSearchInput', 'debtProviderFilter', 'debtStatusFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', renderDebtSection);
+  });
+
+  document.getElementById('resetDebtFiltersBtn').addEventListener('click', () => {
+    document.getElementById('debtSearchInput').value = '';
+    document.getElementById('debtProviderFilter').value = 'all';
+    document.getElementById('debtStatusFilter').value = 'all';
+    renderDebtSection();
+  });
+
+  document.getElementById('debtsListContainer').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-debt-action]');
+    if (!btn) return;
+    const { debtAction, id } = btn.dataset;
+    if (debtAction === 'pay') openDebtPayModal(id);
+    else if (debtAction === 'edit') {
+      const debt = AppState.debts.find((d) => d.id === id);
+      if (debt) openDebtModal(debt);
+    } else if (debtAction === 'delete') {
+      deleteDebt(id);
+    }
+  });
+
+  document.getElementById('exportDebtsExcelBtn').addEventListener('click', handleExportDebtsExcel);
+
   // Pengaturan & Backup
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
     StorageService.exportToCSV(AppState.transactions);
@@ -346,7 +410,7 @@ function bindEvents() {
   });
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => {
-    StorageService.exportToJSON(AppState.transactions, AppState.budgets);
+    StorageService.exportToJSON(AppState.transactions, AppState.budgets, AppState.debts);
     showToast('File backup JSON berhasil diunduh.');
   });
 
@@ -384,6 +448,7 @@ function switchTab(tabName) {
     dashboard: ['Dashboard Keuangan', 'Ringkasan arus kas dan kesehatan finansial Anda'],
     transaksi: ['Daftar Transaksi', 'Kelola, cari, dan filter seluruh pemasukan serta pengeluaran'],
     anggaran: ['Anggaran Bulanan', 'Pantau batas pengeluaran tiap kategori'],
+    hutang: ['Hutang & PayLater', 'Pantau tagihan SPayLater, cicilan, jatuh tempo, dan progres pelunasan'],
     pengaturan: ['Data & Backup', 'Sinkronisasi Firebase, ekspor laporan CSV, dan cadangkan data Anda'],
   };
 
@@ -405,10 +470,12 @@ function getMonthTransactions() {
 
 function renderAll() {
   renderSummaryCards();
+  renderDashboardDebtBanner();
   renderCharts();
   renderRecentTransactions();
   renderTransactionsTable();
   renderBudgetSection();
+  renderDebtSection();
 }
 
 function renderSummaryCards() {
@@ -722,10 +789,393 @@ function setModalType(type) {
 }
 
 function populateWalletSelect() {
-  const walletSelect = document.getElementById('txWallet');
-  walletSelect.innerHTML = APP_CONFIG.WALLETS.map(
+  const optionsHtml = APP_CONFIG.WALLETS.map(
     (w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`
   ).join('');
+  document.getElementById('txWallet').innerHTML = optionsHtml;
+  document.getElementById('payWallet').innerHTML = optionsHtml;
+}
+
+function populateDebtProviderSelect() {
+  const optionsHtml = APP_CONFIG.DEBT_PROVIDERS.map(
+    (p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`
+  ).join('');
+  document.getElementById('debtProvider').innerHTML = optionsHtml;
+  document.getElementById('debtProviderFilter').innerHTML =
+    '<option value="all">Semua Penyedia</option>' + optionsHtml;
+}
+
+/* Hutang & PayLater */
+function getDebtStatus(debt) {
+  const total = Math.max(0, Number(debt.totalAmount) || 0);
+  const paid = Math.min(total, Math.max(0, Number(debt.paidAmount) || 0));
+  const remaining = Math.max(0, total - paid);
+  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 100;
+
+  if (remaining <= 0) {
+    return { status: 'paid', label: 'Lunas', badgeClass: 'status-paid', remaining: 0, paid, total, pct: 100, daysLeft: null };
+  }
+
+  let daysLeft = null;
+  if (debt.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(debt.dueDate)) {
+    const [y, m, d] = debt.dueDate.split('-').map(Number);
+    const dueMs = new Date(y, m - 1, d).getTime();
+    const now = new Date();
+    const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    daysLeft = Math.round((dueMs - todayMs) / 86400000);
+  }
+
+  if (daysLeft !== null && daysLeft < 0) {
+    return { status: 'overdue', label: `Terlambat ${Math.abs(daysLeft)} hari`, badgeClass: 'status-overdue', remaining, paid, total, pct, daysLeft };
+  }
+  if (daysLeft === 0) {
+    return { status: 'overdue', label: 'Jatuh Tempo Hari Ini', badgeClass: 'status-overdue', remaining, paid, total, pct, daysLeft };
+  }
+  if (daysLeft !== null && daysLeft <= 7) {
+    return { status: 'soon', label: `Jatuh tempo ${daysLeft} hari lagi`, badgeClass: 'status-soon', remaining, paid, total, pct, daysLeft };
+  }
+  return { status: 'unpaid', label: 'Belum Lunas', badgeClass: 'status-unpaid', remaining, paid, total, pct, daysLeft };
+}
+
+function sortDebtList(list) {
+  return [...list].sort((a, b) => {
+    const aPaid = getDebtStatus(a).status === 'paid';
+    const bPaid = getDebtStatus(b).status === 'paid';
+    if (aPaid !== bPaid) return aPaid ? 1 : -1;
+    const aDue = a.dueDate || '9999-12-31';
+    const bDue = b.dueDate || '9999-12-31';
+    const dueCmp = aDue.localeCompare(bDue);
+    if (dueCmp !== 0) return dueCmp;
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  });
+}
+
+function getFilteredDebts() {
+  const keyword = document.getElementById('debtSearchInput').value.trim().toLowerCase();
+  const providerVal = document.getElementById('debtProviderFilter').value;
+  const statusVal = document.getElementById('debtStatusFilter').value;
+
+  return sortDebtList(AppState.debts).filter((debt) => {
+    if (providerVal !== 'all' && debt.provider !== providerVal) return false;
+    const info = getDebtStatus(debt);
+    if (statusVal === 'paid' && info.status !== 'paid') return false;
+    if (statusVal === 'unpaid' && info.status === 'paid') return false;
+    if (statusVal === 'overdue' && info.status !== 'overdue') return false;
+
+    if (keyword) {
+      const haystack = `${debt.title || ''} ${debt.provider || ''} ${debt.note || ''} ${debt.installmentNote || ''}`.toLowerCase();
+      if (!haystack.includes(keyword)) return false;
+    }
+    return true;
+  });
+}
+
+function renderDashboardDebtBanner() {
+  const banner = document.getElementById('dashboardDebtBanner');
+  if (!banner) return;
+
+  const unpaid = sortDebtList(AppState.debts).filter((d) => getDebtStatus(d).status !== 'paid');
+  if (unpaid.length === 0) {
+    banner.hidden = true;
+    return;
+  }
+
+  const totalRemaining = unpaid.reduce((sum, d) => sum + getDebtStatus(d).remaining, 0);
+  const nearest = unpaid[0];
+  const nearestInfo = getDebtStatus(nearest);
+
+  document.getElementById('dashboardDebtBannerTitle').textContent =
+    `💳 Total Tanggungan Hutang & PayLater: ${formatRupiah(totalRemaining)}`;
+  document.getElementById('dashboardDebtBannerMeta').textContent =
+    `${unpaid.length} tagihan aktif • Terdekat: ${nearest.provider} (${formatDateID(nearest.dueDate)} — ${nearestInfo.label})`;
+  banner.hidden = false;
+}
+
+function renderDebtSection() {
+  const container = document.getElementById('debtsListContainer');
+  if (!container) return;
+
+  let totalRemaining = 0;
+  let totalPaid = 0;
+  let unpaidCount = 0;
+  let paidCount = 0;
+  let overdueCount = 0;
+
+  const sortedAll = sortDebtList(AppState.debts);
+  let nearestUnpaid = null;
+
+  sortedAll.forEach((debt) => {
+    const info = getDebtStatus(debt);
+    totalRemaining += info.remaining;
+    totalPaid += info.paid;
+    if (info.status === 'paid') {
+      paidCount += 1;
+    } else {
+      unpaidCount += 1;
+      if (info.status === 'overdue') overdueCount += 1;
+      if (!nearestUnpaid) nearestUnpaid = { debt, info };
+    }
+  });
+
+  document.getElementById('debtTotalRemaining').textContent = formatRupiah(totalRemaining);
+  document.getElementById('debtRemainingMeta').textContent = `${unpaidCount} tagihan aktif`;
+  document.getElementById('debtTotalPaid').textContent = formatRupiah(totalPaid);
+  document.getElementById('debtPaidMeta').textContent = `Dari ${sortedAll.length} total tagihan`;
+  document.getElementById('debtNextDue').textContent = nearestUnpaid ? formatDateID(nearestUnpaid.debt.dueDate) : '-';
+  document.getElementById('debtNextDueMeta').textContent = nearestUnpaid
+    ? `${nearestUnpaid.debt.provider} • ${nearestUnpaid.info.label}`
+    : 'Tidak ada tagihan aktif';
+  document.getElementById('debtActiveCount').textContent = String(unpaidCount);
+  document.getElementById('debtStatusMeta').textContent = `${paidCount} lunas • ${overdueCount} jatuh tempo/telat`;
+
+  const filtered = getFilteredDebts();
+  document.getElementById('debtCountBadge').textContent = `${filtered.length} tanggungan ditampilkan`;
+
+  if (filtered.length === 0) {
+    container.innerHTML =
+      '<div class="empty-state">Belum ada daftar hutang / PayLater yang cocok. Klik "+ Tambah Hutang / PayLater" untuk mulai mencatat.</div>';
+    return;
+  }
+
+  container.innerHTML = filtered
+    .map((debt) => {
+      const info = getDebtStatus(debt);
+      const safeId = escapeHtml(debt.id);
+      const barClass = info.status === 'paid' ? 'progress-safe' : info.status === 'overdue' ? 'progress-over' : 'progress-warn';
+      const cardExtraClass = info.status === 'paid' ? 'is-paid' : info.status === 'overdue' ? 'is-overdue' : '';
+      const metaParts = [`Jatuh tempo: ${formatDateID(debt.dueDate)}`];
+      if (debt.installmentNote) metaParts.push(`Cicilan: ${escapeHtml(debt.installmentNote)}`);
+      if (debt.note) metaParts.push(escapeHtml(debt.note));
+
+      return `
+        <article class="debt-card ${cardExtraClass}">
+          <div class="debt-card-top">
+            <div>
+              <div class="debt-badges">
+                <span class="provider-badge">${escapeHtml(debt.provider)}</span>
+                <span class="status-badge ${info.badgeClass}">${escapeHtml(info.label)}</span>
+              </div>
+              <div class="debt-title">${escapeHtml(debt.title)}</div>
+              <div class="debt-meta">${metaParts.join(' • ')}</div>
+            </div>
+            <div class="debt-amounts-row">
+              <div class="debt-remaining">${info.remaining > 0 ? 'Sisa ' + formatRupiah(info.remaining) : 'Lunas 🎉'}</div>
+              <div class="debt-meta">Terbayar ${formatRupiah(info.paid)} / ${formatRupiah(info.total)} (${info.pct}%)</div>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill ${barClass}" style="width: ${info.pct}%"></div>
+          </div>
+
+          <div class="debt-card-actions">
+            ${info.remaining > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-debt-action="pay" data-id="${safeId}">💸 Bayar Cicilan</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" data-debt-action="edit" data-id="${safeId}">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" data-debt-action="delete" data-id="${safeId}">Hapus</button>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function openDebtModal(debt = null) {
+  const modal = document.getElementById('debtModal');
+  document.getElementById('debtModalTitle').textContent = debt ? 'Edit Hutang / PayLater' : 'Tambah Hutang / PayLater';
+  document.getElementById('debtId').value = debt ? debt.id : '';
+  document.getElementById('debtProvider').value = debt ? debt.provider : APP_CONFIG.DEBT_PROVIDERS[0];
+  document.getElementById('debtDueDate').value = debt ? debt.dueDate : getLocalDateString();
+  document.getElementById('debtTitle').value = debt ? debt.title : '';
+  document.getElementById('debtTotalAmount').value = debt ? debt.totalAmount : '';
+  document.getElementById('debtPaidAmount').value = debt ? debt.paidAmount : 0;
+  document.getElementById('debtInstallmentNote').value = debt?.installmentNote || '';
+  document.getElementById('debtNote').value = debt?.note || '';
+
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeDebtModal() {
+  const modal = document.getElementById('debtModal');
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+async function persistDebts(nextList) {
+  const sorted = sortDebtList(nextList);
+  if (AppState.mode === 'cloud' && AppState.user) {
+    await FirebaseService.saveDebts(AppState.user.uid, sorted);
+  } else {
+    StorageService.saveDebts(sorted);
+  }
+  AppState.debts = sorted;
+  renderDashboardDebtBanner();
+  renderDebtSection();
+}
+
+async function handleDebtSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('debtId').value;
+  const existing = id ? AppState.debts.find((d) => d.id === id) : null;
+  const totalAmount = Math.max(1, Number(document.getElementById('debtTotalAmount').value) || 0);
+  const paidAmount = Math.min(totalAmount, Math.max(0, Number(document.getElementById('debtPaidAmount').value) || 0));
+
+  const payload = {
+    id: id || 'debt-' + Date.now(),
+    provider: document.getElementById('debtProvider').value,
+    dueDate: document.getElementById('debtDueDate').value,
+    title: document.getElementById('debtTitle').value.trim(),
+    totalAmount,
+    paidAmount,
+    installmentNote: document.getElementById('debtInstallmentNote').value.trim(),
+    note: document.getElementById('debtNote').value.trim(),
+    payments: existing?.payments || [],
+    createdAt: existing?.createdAt || Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  if (!payload.title || !payload.dueDate || payload.totalAmount <= 0) return;
+
+  const saveBtn = document.getElementById('saveDebtBtn');
+  saveBtn.disabled = true;
+
+  try {
+    const nextList = id
+      ? AppState.debts.map((d) => (d.id === id ? payload : d))
+      : [payload, ...AppState.debts];
+    await persistDebts(nextList);
+    closeDebtModal();
+    showToast(id ? 'Data hutang diperbarui.' : 'Tagihan hutang / PayLater ditambahkan.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menyimpan tagihan: ' + (err?.message || 'Terjadi kesalahan.'));
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+function openDebtPayModal(debtId) {
+  const debt = AppState.debts.find((d) => d.id === debtId);
+  if (!debt) return;
+
+  const info = getDebtStatus(debt);
+  document.getElementById('payDebtId').value = debt.id;
+  document.getElementById('payDebtSummary').innerHTML = `
+    <strong>${escapeHtml(debt.provider)} — ${escapeHtml(debt.title)}</strong><br />
+    Sisa tagihan: <strong>${formatRupiah(info.remaining)}</strong> (dari ${formatRupiah(info.total)})
+  `;
+  document.getElementById('payAmount').value = info.remaining;
+  document.getElementById('payAmount').max = info.remaining;
+  document.getElementById('payDate').value = getLocalDateString();
+  document.getElementById('payWallet').selectedIndex = 0;
+  document.getElementById('payRecordTx').checked = true;
+
+  const modal = document.getElementById('debtPayModal');
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeDebtPayModal() {
+  const modal = document.getElementById('debtPayModal');
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+async function handleDebtPaySubmit(e) {
+  e.preventDefault();
+  const debtId = document.getElementById('payDebtId').value;
+  const debt = AppState.debts.find((d) => d.id === debtId);
+  if (!debt) return;
+
+  const info = getDebtStatus(debt);
+  const rawPay = Number(document.getElementById('payAmount').value) || 0;
+  const payAmount = Math.min(info.remaining, Math.max(0, rawPay));
+  const payDate = document.getElementById('payDate').value;
+  const payWallet = document.getElementById('payWallet').value;
+  const recordTx = document.getElementById('payRecordTx').checked;
+
+  if (payAmount <= 0 || !payDate) {
+    showToast('Masukkan nominal pembayaran yang valid.');
+    return;
+  }
+
+  const confirmBtn = document.getElementById('confirmDebtPayBtn');
+  confirmBtn.disabled = true;
+
+  try {
+    const nextPaid = Math.min(info.total, info.paid + payAmount);
+    const nextPayments = [...(debt.payments || []), { amount: payAmount, date: payDate, wallet: payWallet }];
+    const nextDebts = AppState.debts.map((d) =>
+      d.id === debtId ? { ...d, paidAmount: nextPaid, payments: nextPayments, updatedAt: Date.now() } : d
+    );
+    await persistDebts(nextDebts);
+
+    if (recordTx) {
+      const txPayload = {
+        type: 'expense',
+        amount: payAmount,
+        date: payDate,
+        category: 'hutang',
+        wallet: payWallet,
+        note: `Bayar ${debt.provider} - ${debt.title}`,
+        createdAt: Date.now(),
+      };
+
+      if (AppState.mode === 'cloud' && AppState.user) {
+        await FirebaseService.saveTransaction(AppState.user.uid, txPayload);
+      } else {
+        AppState.transactions.unshift({ ...txPayload, id: 'tx-' + Date.now() });
+        StorageService.saveTransactions(AppState.transactions);
+        renderAll();
+      }
+    }
+
+    closeDebtPayModal();
+    showToast(
+      nextPaid >= info.total
+        ? `Tagihan ${debt.provider} telah LUNAS!`
+        : `Pembayaran ${formatRupiah(payAmount)} berhasil dicatat.`
+    );
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal memproses pembayaran: ' + (err?.message || 'Terjadi kesalahan.'));
+  } finally {
+    confirmBtn.disabled = false;
+  }
+}
+
+async function deleteDebt(debtId) {
+  if (!confirm('Hapus catatan hutang / PayLater ini?')) return;
+  try {
+    const nextList = AppState.debts.filter((d) => d.id !== debtId);
+    await persistDebts(nextList);
+    showToast('Catatan hutang dihapus.');
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menghapus hutang: ' + (err?.message || 'Terjadi kesalahan.'));
+  }
+}
+
+async function handleExportDebtsExcel() {
+  const list = getFilteredDebts();
+  if (list.length === 0) {
+    showToast('Tidak ada data hutang untuk diekspor.');
+    return;
+  }
+  const btn = document.getElementById('exportDebtsExcelBtn');
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Menyiapkan...';
+  try {
+    const res = await StorageService.exportDebtsToExcel(list);
+    showToast(`${res.count} tagihan hutang diekspor ke Excel (.${res.format}).`);
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal mengekspor daftar hutang.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 function populateFilterCategorySelect() {
@@ -820,13 +1270,21 @@ function handleImportJson(e) {
       const nextBudgets = data.budgets && typeof data.budgets === 'object'
         ? { ...APP_CONFIG.DEFAULT_BUDGETS, ...data.budgets }
         : AppState.budgets;
+      const hasDebts = Array.isArray(data.debts);
 
       if (AppState.mode === 'cloud' && AppState.user) {
         await FirebaseService.replaceAllTransactions(AppState.user.uid, data.transactions);
         await FirebaseService.saveBudgets(AppState.user.uid, nextBudgets);
+        if (hasDebts) {
+          await FirebaseService.saveDebts(AppState.user.uid, data.debts);
+        }
       } else {
         AppState.transactions = data.transactions;
         AppState.budgets = nextBudgets;
+        if (hasDebts) {
+          AppState.debts = sortDebtList(data.debts);
+          StorageService.saveDebts(AppState.debts);
+        }
         StorageService.saveTransactions(AppState.transactions);
         StorageService.saveBudgets(AppState.budgets);
         renderAll();
@@ -886,14 +1344,16 @@ async function handleMigrateLocalData() {
   if (!(AppState.mode === 'cloud' && AppState.user)) return;
   const localTx = StorageService.getTransactions();
   const localBudgets = StorageService.getBudgets();
+  const localDebts = StorageService.getDebts();
 
-  if (!confirm(`Unggah ${localTx.length} transaksi lokal ke akun Cloud Firestore Anda?`)) return;
+  const debtSuffix = localDebts.length > 0 ? ` dan ${localDebts.length} daftar hutang` : '';
+  if (!confirm(`Unggah ${localTx.length} transaksi${debtSuffix} lokal ke akun Cloud Firestore Anda?`)) return;
 
   const btn = document.getElementById('migrateLocalBtn');
   btn.disabled = true;
 
   try {
-    await FirebaseService.migrateLocalData(AppState.user.uid, localTx, localBudgets);
+    await FirebaseService.migrateLocalData(AppState.user.uid, localTx, localBudgets, localDebts);
     showToast('Data lokal berhasil disinkronkan ke Firebase!');
   } catch (err) {
     console.error(err);

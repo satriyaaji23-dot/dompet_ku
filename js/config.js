@@ -4,6 +4,7 @@
 export const APP_CONFIG = {
   STORAGE_KEY_TX: 'dompetku_transactions_v1',
   STORAGE_KEY_BUDGET: 'dompetku_budgets_v1',
+  STORAGE_KEY_DEBTS: 'dompetku_debts_v1',
   STORAGE_KEY_THEME: 'dompetku_theme_v1',
 
   CATEGORIES: {
@@ -15,6 +16,7 @@ export const APP_CONFIG = {
       { id: 'kesehatan', name: 'Kesehatan', icon: '💊', color: '#ec4899' },
       { id: 'hiburan', name: 'Hiburan & Hobi', icon: '🎬', color: '#06b6d4' },
       { id: 'pendidikan', name: 'Pendidikan', icon: '📚', color: '#3b82f6' },
+      { id: 'hutang', name: 'Bayar Hutang / PayLater', icon: '💳', color: '#dc2626' },
       { id: 'lainnya_out', name: 'Pengeluaran Lain', icon: '📦', color: '#64748b' },
     ],
     income: [
@@ -31,10 +33,25 @@ export const APP_CONFIG = {
     'Rekening BCA',
     'Rekening Mandiri',
     'Rekening BRI',
+    'ShopeePay',
     'GoPay',
     'OVO',
     'DANA',
     'QRIS / E-Wallet Lain',
+  ],
+
+  DEBT_PROVIDERS: [
+    'SPayLater (ShopeePay)',
+    'SPinjam (Shopee)',
+    'GoPay Later',
+    'Kredivo',
+    'Akulaku',
+    'TikTok PayLater',
+    'OVO PayLater',
+    'Kartu Kredit',
+    'Pinjaman Bank / KTA',
+    'Hutang Pribadi / Teman',
+    'PayLater / Hutang Lainnya',
   ],
 
   DEFAULT_BUDGETS: {
@@ -45,6 +62,7 @@ export const APP_CONFIG = {
     kesehatan: 300000,
     hiburan: 500000,
     pendidikan: 400000,
+    hutang: 0,
     lainnya_out: 300000,
   },
 };

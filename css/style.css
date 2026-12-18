@@ -1078,6 +1078,174 @@ input:focus, select:focus {
   margin: 0.25rem 0.4rem;
 }
 
+/* Hutang & PayLater */
+.debt-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  border-left: 4px solid var(--expense);
+  padding: 0.95rem 1.2rem;
+}
+
+.debt-banner-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+.debt-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.debt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.debt-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.debt-card.is-overdue {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.debt-card.is-paid {
+  opacity: 0.85;
+}
+
+.debt-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.debt-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.3rem;
+}
+
+.provider-badge {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.status-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.status-unpaid {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--text-muted);
+}
+
+.status-soon {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--warning);
+}
+
+.status-overdue {
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--expense);
+}
+
+.status-paid {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--income);
+}
+
+.debt-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+}
+
+.debt-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.debt-amounts-row {
+  text-align: right;
+}
+
+.debt-remaining {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--expense);
+}
+
+.debt-card.is-paid .debt-remaining {
+  color: var(--income);
+}
+
+.debt-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.pay-summary-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.86rem;
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.input-with-action {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.input-with-action input {
+  flex: 1;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
 @media (max-width: 860px) {
   .auth-split {
     grid-template-columns: 1fr;
@@ -1121,5 +1289,11 @@ input:focus, select:focus {
     left: 0;
     right: auto;
     max-width: calc(100vw - 2rem);
+  }
+  .debt-amounts-row {
+    text-align: left;
+  }
+  .debt-card-actions {
+    justify-content: flex-start;
   }
 }

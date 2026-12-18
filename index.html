@@ -35,6 +35,9 @@
         <button class="nav-item" data-tab="anggaran">
           <span class="nav-icon">🎯</span> Anggaran Bulanan
         </button>
+        <button class="nav-item" data-tab="hutang">
+          <span class="nav-icon">💳</span> Hutang &amp; PayLater
+        </button>
         <button class="nav-item" data-tab="pengaturan">
           <span class="nav-icon">⚙️</span> Data & Backup
         </button>
@@ -103,6 +106,17 @@
             <div class="stat-value" id="savingsRate">0%</div>
             <div class="stat-meta" id="netCashflow">Arus kas bersih: Rp 0</div>
           </div>
+        </div>
+
+        <!-- Ringkasan Tagihan Hutang & PayLater -->
+        <div class="card debt-banner" id="dashboardDebtBanner" hidden>
+          <div class="debt-banner-info">
+            <div class="debt-banner-title" id="dashboardDebtBannerTitle">💳 Tanggungan Hutang &amp; PayLater</div>
+            <div class="subtitle" id="dashboardDebtBannerMeta">Belum ada tagihan</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-go-tab="hutang">
+            Kelola Hutang →
+          </button>
         </div>
 
         <!-- Grafik -->
@@ -246,7 +260,62 @@
         </div>
       </section>
 
-      <!-- TAB 4: PENGATURAN & DATA -->
+      <!-- TAB 4: HUTANG & PAYLATER -->
+      <section id="tab-hutang" class="tab-section">
+        <div class="summary-grid">
+          <div class="card stat-card stat-expense">
+            <div class="stat-label">Total Sisa Hutang</div>
+            <div class="stat-value" id="debtTotalRemaining">Rp 0</div>
+            <div class="stat-meta" id="debtRemainingMeta">0 tagihan aktif</div>
+          </div>
+          <div class="card stat-card stat-income">
+            <div class="stat-label">Sudah Terbayar</div>
+            <div class="stat-value" id="debtTotalPaid">Rp 0</div>
+            <div class="stat-meta" id="debtPaidMeta">Total cicilan masuk</div>
+          </div>
+          <div class="card stat-card stat-balance">
+            <div class="stat-label">Jatuh Tempo Terdekat</div>
+            <div class="stat-value" id="debtNextDue">-</div>
+            <div class="stat-meta" id="debtNextDueMeta">Tidak ada tagihan aktif</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Status Tanggungan</div>
+            <div class="stat-value" id="debtActiveCount">0</div>
+            <div class="stat-meta" id="debtStatusMeta">0 lunas • 0 telat</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header tx-card-header">
+            <div>
+              <h3>Daftar Hutang &amp; PayLater</h3>
+              <p class="subtitle" id="debtCountBadge">0 tanggungan ditampilkan</p>
+            </div>
+            <div class="debt-header-actions">
+              <button type="button" id="exportDebtsExcelBtn" class="btn btn-excel">📊 Ekspor Excel</button>
+              <button type="button" id="openAddDebtModalBtn" class="btn btn-primary">+ Tambah Hutang / PayLater</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="debtSearchInput" placeholder="Cari nama tagihan, penyedia, catatan..." />
+            <select id="debtProviderFilter">
+              <option value="all">Semua Penyedia</option>
+            </select>
+            <select id="debtStatusFilter">
+              <option value="all">Semua Status</option>
+              <option value="unpaid">Belum Lunas</option>
+              <option value="overdue">Jatuh Tempo / Telat</option>
+              <option value="paid">Sudah Lunas</option>
+            </select>
+            <button type="button" id="resetDebtFiltersBtn" class="btn btn-outline">Reset</button>
+          </div>
+
+          <div id="debtsListContainer" class="debt-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: PENGATURAN & DATA -->
       <section id="tab-pengaturan" class="tab-section">
         <div class="settings-grid">
           <div class="card firebase-status-card">
@@ -345,6 +414,106 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="cancelModalBtn">Batal</button>
           <button type="submit" class="btn btn-primary" id="saveTxBtn">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Hutang & PayLater -->
+  <div class="modal-overlay" id="debtModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="debtModalTitle">Tambah Hutang / PayLater</h3>
+        <button class="icon-btn" id="closeDebtModalBtn" aria-label="Tutup">✕</button>
+      </div>
+      <form id="debtForm">
+        <input type="hidden" id="debtId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="debtProvider">Penyedia / Platform</label>
+            <select id="debtProvider" required></select>
+          </div>
+          <div class="form-group">
+            <label for="debtDueDate">Jatuh Tempo</label>
+            <input type="date" id="debtDueDate" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="debtTitle">Nama Tagihan / Keperluan</label>
+          <input type="text" id="debtTitle" placeholder="Contoh: SPayLater Checkout Sepatu, Cicilan HP..." required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="debtTotalAmount">Total Tagihan (Rp)</label>
+            <input type="number" id="debtTotalAmount" min="1" step="any" placeholder="Contoh: 1200000" required />
+          </div>
+          <div class="form-group">
+            <label for="debtPaidAmount">Sudah Dibayar (Rp)</label>
+            <input type="number" id="debtPaidAmount" min="0" step="any" value="0" placeholder="0" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="debtInstallmentNote">Tenor / Cicilan (Opsional)</label>
+            <input type="text" id="debtInstallmentNote" placeholder="Contoh: 3x Rp 400.000 / bln" />
+          </div>
+          <div class="form-group">
+            <label for="debtNote">Catatan (Opsional)</label>
+            <input type="text" id="debtNote" placeholder="Contoh: Tagihan tanggal 5" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelDebtModalBtn">Batal</button>
+          <button type="submit" class="btn btn-primary" id="saveDebtBtn">Simpan Tagihan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Bayar Cicilan / Pelunasan -->
+  <div class="modal-overlay" id="debtPayModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Bayar Cicilan / Pelunasan</h3>
+        <button class="icon-btn" id="closeDebtPayModalBtn" aria-label="Tutup">✕</button>
+      </div>
+      <form id="debtPayForm">
+        <input type="hidden" id="payDebtId" />
+
+        <div class="pay-summary-box" id="payDebtSummary"></div>
+
+        <div class="form-group">
+          <label for="payAmount">Nominal Pembayaran (Rp)</label>
+          <div class="input-with-action">
+            <input type="number" id="payAmount" min="1" step="any" placeholder="Masukkan nominal bayar" required />
+            <button type="button" id="payFullBtn" class="btn btn-outline btn-sm">Lunasi</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="payDate">Tanggal Bayar</label>
+            <input type="date" id="payDate" required />
+          </div>
+          <div class="form-group">
+            <label for="payWallet">Sumber Dana / Dompet</label>
+            <select id="payWallet" required></select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="payRecordTx" checked />
+          <span>Catat otomatis ke <strong>Transaksi Pengeluaran</strong> agar saldo tetap akurat</span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelDebtPayModalBtn">Batal</button>
+          <button type="submit" class="btn btn-primary" id="confirmDebtPayBtn">Konfirmasi Pembayaran</button>
         </div>
       </form>
     </div>
