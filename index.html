@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="DompetKu" />
-  <title>DompetKu — Monitoring & Pengaturan Keuangan</title>
+  <title>DompetKu — Monitoring &amp; Pengaturan Keuangan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -32,42 +35,60 @@
             <span>Monitoring Keuangan</span>
           </div>
         </div>
-        <button type="button" id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Tutup menu">✕</button>
+        <button type="button" id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Tutup menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <nav class="nav-menu">
         <button class="nav-item active" data-tab="dashboard">
-          <span class="nav-icon">📊</span> Dashboard
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          </span>
+          Dashboard
         </button>
         <button class="nav-item" data-tab="transaksi">
-          <span class="nav-icon">💸</span> Transaksi
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+          </span>
+          Transaksi
         </button>
         <button class="nav-item" data-tab="anggaran">
-          <span class="nav-icon">🎯</span> Anggaran Bulanan
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+          </span>
+          Anggaran Bulanan
         </button>
         <button class="nav-item" data-tab="hutang">
-          <span class="nav-icon">💳</span> Hutang &amp; PayLater
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
+          </span>
+          Hutang &amp; PayLater
         </button>
         <button class="nav-item" data-tab="pengaturan">
-          <span class="nav-icon">⚙️</span> Data & Backup
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+          Data &amp; Backup
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="account-box" id="accountBox">
-          <div class="sync-pill local" id="syncBadge">🟠 Mode Lokal</div>
+          <div class="sync-pill local" id="syncBadge">Mode Lokal</div>
           <div class="account-email" id="userInfo" hidden></div>
           <button id="authActionBtn" class="btn btn-outline btn-sm btn-full">
-            ☁️ Setup Firebase
+            Setup Firebase
           </button>
         </div>
 
-        <button type="button" id="installAppBtn" data-install-app class="btn btn-primary btn-full" hidden>
-          📲 Install Aplikasi
+        <button type="button" id="installAppBtn" data-install-app class="btn btn-primary btn-full btn-with-icon" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Install Aplikasi
         </button>
 
-        <button id="themeToggle" class="btn btn-outline btn-full">
-          🌙 Mode Gelap
+        <button id="themeToggle" class="btn btn-outline btn-full btn-with-icon">
+          Mode Gelap
         </button>
       </div>
     </aside>
@@ -75,13 +96,15 @@
     <!-- Konten Utama -->
     <main class="main-content">
       <div id="protocolBanner" class="protocol-banner" hidden>
-        ⚠️ Anda membuka file langsung melalui <code>file://</code>. Agar fitur ES Module &amp; Firebase Auth bekerja penuh, jalankan lewat local server (misalnya <code>npx serve .</code> atau <code>python -m http.server 8000</code>).
+        Anda membuka file langsung melalui <code>file://</code>. Agar fitur ES Module &amp; Firebase Auth bekerja penuh, jalankan lewat local server (misalnya <code>npx serve .</code> atau <code>python -m http.server 8000</code>).
       </div>
 
       <!-- Top Header -->
       <header class="topbar">
         <div class="topbar-left">
-          <button id="menuToggle" class="icon-btn mobile-only" aria-label="Buka menu">☰</button>
+          <button id="menuToggle" class="icon-btn mobile-only" aria-label="Buka menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
           <div>
             <h2 id="pageTitle">Dashboard Keuangan</h2>
             <p class="subtitle" id="pageSubtitle">Ringkasan arus kas dan kesehatan finansial Anda</p>
@@ -89,11 +112,18 @@
         </div>
         <div class="topbar-actions">
           <div class="month-picker" id="monthPickerWrap">
-            <button type="button" id="prevMonthBtn" class="month-step-btn" aria-label="Bulan sebelumnya">◀</button>
+            <button type="button" id="prevMonthBtn" class="month-step-btn" aria-label="Bulan sebelumnya">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
             <input type="month" id="monthFilter" aria-label="Pilih periode bulan" />
-            <button type="button" id="nextMonthBtn" class="month-step-btn" aria-label="Bulan berikutnya">▶</button>
+            <button type="button" id="nextMonthBtn" class="month-step-btn" aria-label="Bulan berikutnya">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </div>
-          <button id="openAddModalBtn" class="btn btn-primary desktop-add-btn">+ Tambah Transaksi</button>
+          <button id="openAddModalBtn" class="btn btn-primary desktop-add-btn btn-with-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Tambah Transaksi
+          </button>
         </div>
       </header>
 
@@ -102,22 +132,45 @@
         <!-- Kartu Ringkasan -->
         <div class="summary-grid">
           <div class="card stat-card stat-balance">
-            <div class="stat-label">Saldo Keseluruhan</div>
+            <div class="stat-head">
+              <div class="stat-label">Saldo Keseluruhan</div>
+              <span class="stat-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="totalBalance">Rp 0</div>
             <div class="stat-meta" id="balanceMeta">Akumulasi seluruh periode</div>
           </div>
+
           <div class="card stat-card stat-income">
-            <div class="stat-label">Pemasukan Bulan Ini</div>
+            <div class="stat-head">
+              <div class="stat-label">Pemasukan Bulan Ini</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="monthIncome">Rp 0</div>
             <div class="stat-meta" id="incomeCount">0 transaksi</div>
           </div>
+
           <div class="card stat-card stat-expense">
-            <div class="stat-label">Pengeluaran Bulan Ini</div>
+            <div class="stat-head">
+              <div class="stat-label">Pengeluaran Bulan Ini</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7 17 17M17 7v10H7"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="monthExpense">Rp 0</div>
             <div class="stat-meta" id="expenseCount">0 transaksi</div>
           </div>
+
           <div class="card stat-card stat-savings">
-            <div class="stat-label">Rasio Tabungan</div>
+            <div class="stat-head">
+              <div class="stat-label">Rasio Tabungan</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="savingsRate">0%</div>
             <div class="stat-meta" id="netCashflow">Arus kas bersih: Rp 0</div>
           </div>
@@ -126,7 +179,7 @@
         <!-- Ringkasan Tagihan Hutang & PayLater -->
         <div class="card debt-banner" id="dashboardDebtBanner" hidden>
           <div class="debt-banner-info">
-            <div class="debt-banner-title" id="dashboardDebtBannerTitle">💳 Tanggungan Hutang &amp; PayLater</div>
+            <div class="debt-banner-title" id="dashboardDebtBannerTitle">Tanggungan Hutang &amp; PayLater</div>
             <div class="subtitle" id="dashboardDebtBannerMeta">Belum ada tagihan</div>
           </div>
           <button type="button" class="btn btn-outline btn-sm" data-go-tab="hutang">
@@ -193,11 +246,12 @@
               <button
                 type="button"
                 id="txExportMenuBtn"
-                class="btn btn-excel"
+                class="btn btn-excel btn-with-icon"
                 aria-haspopup="true"
                 aria-expanded="false"
               >
-                📊 Ekspor Excel ▾
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8M10 9H8"/></svg>
+                Ekspor Excel ▾
               </button>
               <div class="export-dropdown" id="txExportDropdown" hidden>
                 <button type="button" class="export-option" data-export="filtered-xlsx">
@@ -279,22 +333,42 @@
       <section id="tab-hutang" class="tab-section">
         <div class="summary-grid">
           <div class="card stat-card stat-expense">
-            <div class="stat-label">Total Sisa Hutang</div>
+            <div class="stat-head">
+              <div class="stat-label">Total Sisa Hutang</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="debtTotalRemaining">Rp 0</div>
             <div class="stat-meta" id="debtRemainingMeta">0 tagihan aktif</div>
           </div>
           <div class="card stat-card stat-income">
-            <div class="stat-label">Sudah Terbayar</div>
+            <div class="stat-head">
+              <div class="stat-label">Sudah Terbayar</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="debtTotalPaid">Rp 0</div>
             <div class="stat-meta" id="debtPaidMeta">Total cicilan masuk</div>
           </div>
-          <div class="card stat-card stat-balance">
-            <div class="stat-label">Jatuh Tempo Terdekat</div>
+          <div class="card stat-card stat-accent">
+            <div class="stat-head">
+              <div class="stat-label">Jatuh Tempo Terdekat</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="debtNextDue">-</div>
             <div class="stat-meta" id="debtNextDueMeta">Tidak ada tagihan aktif</div>
           </div>
           <div class="card stat-card">
-            <div class="stat-label">Status Tanggungan</div>
+            <div class="stat-head">
+              <div class="stat-label">Status Tanggungan</div>
+              <span class="stat-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="debtActiveCount">0</div>
             <div class="stat-meta" id="debtStatusMeta">0 lunas • 0 telat</div>
           </div>
@@ -307,8 +381,14 @@
               <p class="subtitle" id="debtCountBadge">0 tanggungan ditampilkan</p>
             </div>
             <div class="debt-header-actions">
-              <button type="button" id="exportDebtsExcelBtn" class="btn btn-excel">📊 Ekspor Excel</button>
-              <button type="button" id="openAddDebtModalBtn" class="btn btn-primary">+ Tambah Hutang / PayLater</button>
+              <button type="button" id="exportDebtsExcelBtn" class="btn btn-excel btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8"/></svg>
+                Ekspor Excel
+              </button>
+              <button type="button" id="openAddDebtModalBtn" class="btn btn-primary btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Tambah Tagihan
+              </button>
             </div>
           </div>
 
@@ -347,8 +427,11 @@
               </ol>
             </div>
             <div class="btn-group-vertical">
-              <button id="migrateLocalBtn" class="btn btn-primary" hidden>☁️ Unggah Data Lokal ke Firebase</button>
-              <button id="settingsAuthBtn" class="btn btn-outline" hidden>🔐 Masuk / Daftar Akun</button>
+              <button id="migrateLocalBtn" class="btn btn-primary btn-with-icon" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v6M9.5 14.5 12 12l2.5 2.5"/></svg>
+                Unggah Data Lokal ke Firebase
+              </button>
+              <button id="settingsAuthBtn" class="btn btn-outline btn-with-icon" hidden>Masuk / Daftar Akun</button>
             </div>
           </div>
 
@@ -356,8 +439,14 @@
             <h3>Ekspor &amp; Backup Data</h3>
             <p class="subtitle">Unduh data transaksi Anda ke format Excel (CSV) atau cadangkan ke file JSON.</p>
             <div class="btn-group-vertical">
-              <button id="exportCsvBtn" class="btn btn-primary">📄 Ekspor ke CSV (Excel)</button>
-              <button id="exportJsonBtn" class="btn btn-outline">💾 Backup Data (JSON)</button>
+              <button id="exportCsvBtn" class="btn btn-primary btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Ekspor ke CSV (Excel)
+              </button>
+              <button id="exportJsonBtn" class="btn btn-outline btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Backup Data (JSON)
+              </button>
             </div>
           </div>
 
@@ -366,7 +455,10 @@
             <p class="subtitle">Muat ulang file backup JSON yang sebelumnya pernah Anda simpan.</p>
             <div class="btn-group-vertical">
               <input type="file" id="importJsonInput" accept=".json" hidden />
-              <button id="importJsonBtn" class="btn btn-outline">📂 Pilih File Backup JSON</button>
+              <button id="importJsonBtn" class="btn btn-outline btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Pilih File Backup JSON
+              </button>
             </div>
           </div>
 
@@ -374,8 +466,14 @@
             <h3>Data Contoh &amp; Reset</h3>
             <p class="subtitle">Isi dengan data simulasi untuk mencoba fitur, atau hapus seluruh data aktif.</p>
             <div class="btn-group-vertical">
-              <button id="loadDemoBtn" class="btn btn-outline">✨ Muat Data Simulasi</button>
-              <button id="clearAllDataBtn" class="btn btn-danger">🗑️ Hapus Semua Data</button>
+              <button id="loadDemoBtn" class="btn btn-outline btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/></svg>
+                Muat Data Simulasi
+              </button>
+              <button id="clearAllDataBtn" class="btn btn-danger btn-with-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                Hapus Semua Data
+              </button>
             </div>
           </div>
 
@@ -383,7 +481,10 @@
             <h3>Pasang Aplikasi di HP (PWA / APK)</h3>
             <p class="subtitle">Buka di Chrome Android lalu pilih <strong>Install app</strong> untuk akses layar penuh seperti aplikasi native, atau bungkus URL Vercel ini menjadi file <strong>.apk</strong> di PWABuilder.</p>
             <div class="btn-group-vertical">
-              <button type="button" id="installAppSettingsBtn" data-install-app class="btn btn-primary" hidden>📲 Install ke Layar Utama</button>
+              <button type="button" id="installAppSettingsBtn" data-install-app class="btn btn-primary btn-with-icon" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Install ke Layar Utama
+              </button>
             </div>
           </div>
         </div>
@@ -391,28 +492,30 @@
     </main>
 
     <!-- Tombol Aksi Mengambang Khusus Mobile -->
-    <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">＋</button>
+    <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
 
     <!-- Navigasi Bawah Khusus Mobile -->
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi bawah">
       <button type="button" class="bottom-nav-item active" data-tab="dashboard">
-        <span>📊</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         <small>Home</small>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="transaksi">
-        <span>💸</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
         <small>Transaksi</small>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="anggaran">
-        <span>🎯</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
         <small>Anggaran</small>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="hutang">
-        <span>💳</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
         <small>Hutang</small>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="pengaturan">
-        <span>⚙️</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         <small>Data</small>
       </button>
     </nav>
@@ -423,7 +526,9 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="modalTitle">Tambah Transaksi</h3>
-        <button class="icon-btn" id="closeModalBtn" aria-label="Tutup">✕</button>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="txForm">
         <input type="hidden" id="txId" />
@@ -474,7 +579,9 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="debtModalTitle">Tambah Hutang / PayLater</h3>
-        <button class="icon-btn" id="closeDebtModalBtn" aria-label="Tutup">✕</button>
+        <button class="icon-btn" id="closeDebtModalBtn" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="debtForm">
         <input type="hidden" id="debtId" />
@@ -530,7 +637,9 @@
     <div class="modal">
       <div class="modal-header">
         <h3>Bayar Cicilan / Pelunasan</h3>
-        <button class="icon-btn" id="closeDebtPayModalBtn" aria-label="Tutup">✕</button>
+        <button class="icon-btn" id="closeDebtPayModalBtn" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="debtPayForm">
         <input type="hidden" id="payDebtId" />

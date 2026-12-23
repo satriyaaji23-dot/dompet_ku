@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="DompetKu" />
   <title>Masuk — DompetKu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -23,7 +26,7 @@
     <div class="auth-split">
       <!-- Sisi Kiri: Brand & Fitur -->
       <section class="auth-hero">
-        <div>
+        <div class="auth-hero-inner">
           <div class="auth-hero-brand">
             <div class="brand-logo">Rp</div>
             <div>
@@ -34,31 +37,46 @@
 
           <h2>Kelola &amp; pantau keuangan pribadi lebih teratur</h2>
           <p class="auth-hero-desc">
-            Catat pemasukan dan pengeluaran harian, atur batas anggaran bulanan, dan pantau arus kas secara real-time dari perangkat mana saja.
+            Catat pemasukan dan pengeluaran harian, atur batas anggaran bulanan, dan pantau tagihan PayLater secara real-time dari perangkat mana saja.
           </p>
 
           <ul class="auth-hero-list">
-            <li>📊 Ringkasan arus kas &amp; grafik kategori otomatis</li>
-            <li>🎯 Kontrol target anggaran per kategori pengeluaran</li>
-            <li>☁️ Sinkronisasi aman dengan Firebase Cloud Firestore</li>
+            <li>
+              <span class="hero-list-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+              </span>
+              Ringkasan arus kas &amp; grafik kategori otomatis
+            </li>
+            <li>
+              <span class="hero-list-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
+              </span>
+              Kontrol anggaran bulanan &amp; tagihan PayLater
+            </li>
+            <li>
+              <span class="hero-list-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              </span>
+              Sinkronisasi aman dengan Firebase Cloud Firestore
+            </li>
           </ul>
         </div>
 
         <div class="auth-hero-foot">
-          Data Anda tersimpan terenkripsi per akun pengguna.
+          Data Anda tersimpan aman dan terpisah per akun pengguna.
         </div>
       </section>
 
       <!-- Sisi Kanan: Form Login / Daftar -->
       <section class="auth-panel">
         <div class="auth-panel-top">
-          <button type="button" id="themeToggle" class="btn btn-outline btn-sm">
-            🌙 Mode Gelap
+          <button type="button" id="themeToggle" class="btn btn-outline btn-sm btn-with-icon">
+            Mode Gelap
           </button>
         </div>
 
         <div id="protocolBanner" class="protocol-banner" hidden>
-          ⚠️ Anda membuka file langsung melalui <code>file://</code>. Jalankan lewat local server (misalnya <code>npx serve .</code>) agar Firebase Auth &amp; ES Module berjalan penuh.
+          Anda membuka file langsung melalui <code>file://</code>. Jalankan lewat local server (misalnya <code>npx serve .</code>) agar Firebase Auth &amp; ES Module berjalan penuh.
         </div>
 
         <div class="auth-card">
@@ -116,4 +134,3 @@
   <script type="module" src="js/login.js"></script>
 </body>
 </html>
-

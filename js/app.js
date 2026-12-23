@@ -192,38 +192,38 @@ function updateSyncStatusUI() {
 
   if (AppState.mode === 'cloud' && AppState.user) {
     const label = AppState.user.displayName || AppState.user.email || 'Pengguna';
-    syncBadge.textContent = '🟢 Cloud Sync';
+    syncBadge.textContent = 'Cloud Sync';
     syncBadge.classList.remove('local');
     syncBadge.classList.add('cloud');
 
     userInfo.textContent = label;
     userInfo.hidden = false;
 
-    authActionBtn.textContent = '🚪 Keluar Akun';
-    firebaseStatusDesc.textContent = `Terhubung ke Cloud Firestore sebagai ${label}. Semua transaksi dan anggaran tersimpan otomatis secara real-time.`;
+    authActionBtn.textContent = 'Keluar Akun';
+    firebaseStatusDesc.textContent = `Terhubung ke Cloud Firestore sebagai ${label}. Semua transaksi, anggaran, dan tagihan tersimpan otomatis secara real-time.`;
     firebaseSetupGuide.hidden = true;
     migrateLocalBtn.hidden = !StorageService.hasLocalData();
     settingsAuthBtn.hidden = true;
   } else if (AppState.firebaseConfigured && AppState.firebaseReady) {
-    syncBadge.textContent = '🟠 Mode Lokal';
+    syncBadge.textContent = 'Mode Lokal';
     syncBadge.classList.remove('cloud');
     syncBadge.classList.add('local');
 
     userInfo.textContent = 'Belum masuk akun';
     userInfo.hidden = false;
 
-    authActionBtn.textContent = '🔐 Masuk / Daftar';
+    authActionBtn.textContent = 'Masuk / Daftar';
     firebaseStatusDesc.textContent = 'Firebase siap digunakan, tetapi Anda sedang memakai Mode Lokal. Masuk akun untuk sinkronisasi ke Cloud Firestore.';
     firebaseSetupGuide.hidden = true;
     migrateLocalBtn.hidden = true;
     settingsAuthBtn.hidden = false;
   } else {
-    syncBadge.textContent = '🟠 Mode Lokal';
+    syncBadge.textContent = 'Mode Lokal';
     syncBadge.classList.remove('cloud');
     syncBadge.classList.add('local');
 
     userInfo.hidden = true;
-    authActionBtn.textContent = '☁️ Setup Firebase';
+    authActionBtn.textContent = 'Setup Firebase';
     firebaseStatusDesc.textContent = 'Mode Lokal aktif (LocalStorage). Isi konfigurasi Firebase di js/firebase-config.js untuk mengaktifkan sinkronisasi Cloud Firestore & Login akun.';
     firebaseSetupGuide.hidden = false;
     migrateLocalBtn.hidden = true;
@@ -550,9 +550,12 @@ function shiftSelectedMonth(deltaMonths) {
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('themeToggle');
-  btn.textContent = theme === 'dark' ? '☀️ Mode Terang' : '🌙 Mode Gelap';
+  const isDark = theme === 'dark';
+  btn.innerHTML = isDark
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg><span>Mode Terang</span>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Mode Gelap</span>';
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#111827' : '#ffffff');
+  if (metaTheme) metaTheme.setAttribute('content', isDark ? '#090d16' : '#ffffff');
 }
 
 function switchTab(tabName) {
@@ -747,9 +750,9 @@ async function handleTxExport(exportMode) {
   }
 
   const exportBtn = document.getElementById('txExportMenuBtn');
-  const originalText = exportBtn.textContent;
+  const originalHtml = exportBtn.innerHTML;
   exportBtn.disabled = true;
-  exportBtn.textContent = '⏳ Menyiapkan Excel...';
+  exportBtn.textContent = 'Menyiapkan Excel...';
 
   try {
     const res = await StorageService.exportToExcel(list, {
@@ -762,7 +765,7 @@ async function handleTxExport(exportMode) {
     showToast('Gagal mengekspor file Excel.');
   } finally {
     exportBtn.disabled = false;
-    exportBtn.textContent = originalText;
+    exportBtn.innerHTML = originalHtml;
   }
 }
 
@@ -1045,7 +1048,7 @@ function renderDashboardDebtBanner() {
   const nearestInfo = getDebtStatus(nearest);
 
   document.getElementById('dashboardDebtBannerTitle').textContent =
-    `💳 Total Tanggungan Hutang & PayLater: ${formatRupiah(totalRemaining)}`;
+    `Total Tanggungan Hutang & PayLater: ${formatRupiah(totalRemaining)}`;
   document.getElementById('dashboardDebtBannerMeta').textContent =
     `${unpaid.length} tagihan aktif • Terdekat: ${nearest.provider} (${formatDateID(nearest.dueDate)} — ${nearestInfo.label})`;
   banner.hidden = false;
@@ -1119,7 +1122,7 @@ function renderDebtSection() {
               <div class="debt-meta">${metaParts.join(' • ')}</div>
             </div>
             <div class="debt-amounts-row">
-              <div class="debt-remaining">${info.remaining > 0 ? 'Sisa ' + formatRupiah(info.remaining) : 'Lunas 🎉'}</div>
+              <div class="debt-remaining">${info.remaining > 0 ? 'Sisa ' + formatRupiah(info.remaining) : 'Lunas'}</div>
               <div class="debt-meta">Terbayar ${formatRupiah(info.paid)} / ${formatRupiah(info.total)} (${info.pct}%)</div>
             </div>
           </div>
@@ -1129,7 +1132,7 @@ function renderDebtSection() {
           </div>
 
           <div class="debt-card-actions">
-            ${info.remaining > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-debt-action="pay" data-id="${safeId}">💸 Bayar Cicilan</button>` : ''}
+            ${info.remaining > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-debt-action="pay" data-id="${safeId}">Bayar Cicilan</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" data-debt-action="edit" data-id="${safeId}">Edit</button>
             <button type="button" class="btn btn-danger btn-sm" data-debt-action="delete" data-id="${safeId}">Hapus</button>
           </div>
@@ -1338,9 +1341,9 @@ async function handleExportDebtsExcel() {
     return;
   }
   const btn = document.getElementById('exportDebtsExcelBtn');
-  const orig = btn.textContent;
+  const origHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = '⏳ Menyiapkan...';
+  btn.textContent = 'Menyiapkan...';
   try {
     const res = await StorageService.exportDebtsToExcel(list);
     showToast(`${res.count} tagihan hutang diekspor ke Excel (.${res.format}).`);
@@ -1349,7 +1352,7 @@ async function handleExportDebtsExcel() {
     showToast('Gagal mengekspor daftar hutang.');
   } finally {
     btn.disabled = false;
-    btn.textContent = orig;
+    btn.innerHTML = origHtml;
   }
 }
 
