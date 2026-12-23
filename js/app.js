@@ -72,9 +72,10 @@ async function initApp() {
   });
 
   const urlTab = new URLSearchParams(window.location.search).get('tab');
-  if (['dashboard', 'transaksi', 'anggaran', 'hutang', 'pengaturan'].includes(urlTab)) {
-    switchTab(urlTab);
-  }
+  const initialTab = ['dashboard', 'transaksi', 'anggaran', 'hutang', 'pengaturan'].includes(urlTab)
+    ? urlTab
+    : 'dashboard';
+  switchTab(initialTab);
 
   const preferLocal = sessionStorage.getItem(LOCAL_MODE_KEY) === '1';
   AppState.firebaseConfigured = isFirebaseConfigured();
@@ -274,7 +275,13 @@ function bindEvents() {
   document.getElementById('authActionBtn').addEventListener('click', async () => {
     toggleMobileSidebar(false);
     if (AppState.mode === 'cloud' && AppState.user) {
-      if (confirm('Keluar dari akun Firebase?')) {
+      const ok = await showConfirmDialog({
+        title: 'Keluar Akun',
+        message: 'Apakah Anda yakin ingin keluar dari akun Firebase ini?',
+        confirmText: 'Keluar',
+        danger: true,
+      });
+      if (ok) {
         await FirebaseService.logout();
         goToLoginPage();
       }
@@ -301,12 +308,29 @@ function bindEvents() {
     renderCharts();
   });
 
-  // Filter Bulan
+  // Filter Bulan & Tombol Stepper
   document.getElementById('monthFilter').addEventListener('change', (e) => {
-    if (e.target.value) {
+    if (e.target.value && /^\d{4}-\d{2}$/.test(e.target.value)) {
       AppState.selectedMonth = e.target.value;
       renderAll();
+    } else {
+      e.target.value = AppState.selectedMonth;
     }
+  });
+  document.getElementById('prevMonthBtn').addEventListener('click', () => shiftSelectedMonth(-1));
+  document.getElementById('nextMonthBtn').addEventListener('click', () => shiftSelectedMonth(1));
+
+  // Tombol Aksi Mengambang Mobile (FAB)
+  document.getElementById('mobileFab').addEventListener('click', () => {
+    if (AppState.activeTab === 'hutang') openDebtModal();
+    else openModal();
+  });
+
+  // Modal Konfirmasi Kustom
+  document.getElementById('confirmCancelBtn').addEventListener('click', () => closeConfirmDialog(false));
+  document.getElementById('confirmOkBtn').addEventListener('click', () => closeConfirmDialog(true));
+  document.getElementById('confirmModal').addEventListener('click', (e) => {
+    if (e.target.id === 'confirmModal') closeConfirmDialog(false);
   });
 
   // Modal Transaksi
@@ -373,6 +397,7 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeConfirmDialog(false);
       closeExportDropdown();
       closeModal();
       closeDebtModal();
@@ -470,10 +495,64 @@ function bindEvents() {
 }
 
 /* Tema & Navigasi */
+let confirmResolver = null;
+
+function showConfirmDialog({
+  title = 'Konfirmasi',
+  message = 'Apakah Anda yakin?',
+  confirmText = 'Ya, Lanjutkan',
+  danger = false,
+} = {}) {
+  if (confirmResolver) {
+    confirmResolver(false);
+    confirmResolver = null;
+  }
+
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+
+  const okBtn = document.getElementById('confirmOkBtn');
+  okBtn.textContent = confirmText;
+  okBtn.classList.toggle('btn-danger', danger);
+  okBtn.classList.toggle('btn-primary', !danger);
+
+  const modal = document.getElementById('confirmModal');
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  syncBodyScrollLock();
+
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+  });
+}
+
+function closeConfirmDialog(result) {
+  const modal = document.getElementById('confirmModal');
+  if (!modal || !modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  syncBodyScrollLock();
+  if (confirmResolver) {
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    resolve(Boolean(result));
+  }
+}
+
+function shiftSelectedMonth(deltaMonths) {
+  const [y, m] = AppState.selectedMonth.split('-').map(Number);
+  const nextDate = new Date(y, m - 1 + deltaMonths, 1);
+  AppState.selectedMonth = getLocalYearMonth(nextDate);
+  document.getElementById('monthFilter').value = AppState.selectedMonth;
+  renderAll();
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('themeToggle');
   btn.textContent = theme === 'dark' ? '☀️ Mode Terang' : '🌙 Mode Gelap';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#111827' : '#ffffff');
 }
 
 function switchTab(tabName) {
@@ -498,6 +577,21 @@ function switchTab(tabName) {
 
   document.getElementById('pageTitle').textContent = titles[tabName][0];
   document.getElementById('pageSubtitle').textContent = titles[tabName][1];
+
+  const showMonthPicker = ['dashboard', 'transaksi', 'anggaran'].includes(tabName);
+  document.getElementById('monthPickerWrap').hidden = !showMonthPicker;
+  document.getElementById('openAddModalBtn').hidden = ['hutang', 'pengaturan'].includes(tabName);
+
+  const fab = document.getElementById('mobileFab');
+  if (fab) {
+    const showFab = ['dashboard', 'transaksi', 'hutang'].includes(tabName);
+    fab.hidden = !showFab;
+    fab.setAttribute(
+      'aria-label',
+      tabName === 'hutang' ? 'Tambah hutang / PayLater' : 'Tambah transaksi'
+    );
+  }
+
   toggleMobileSidebar(false);
   window.scrollTo({ top: 0, behavior: 'auto' });
 
@@ -549,7 +643,10 @@ function renderSummaryCards() {
   document.getElementById('incomeCount').textContent = `${monthIncList.length} transaksi`;
   document.getElementById('monthExpense').textContent = formatRupiah(monthExpense);
   document.getElementById('expenseCount').textContent = `${monthExpList.length} transaksi`;
-  document.getElementById('savingsRate').textContent = `${savingsRate}%`;
+  const savingsEl = document.getElementById('savingsRate');
+  savingsEl.textContent = `${savingsRate}%`;
+  savingsEl.classList.toggle('is-positive', net > 0);
+  savingsEl.classList.toggle('is-negative', net < 0);
   document.getElementById('netCashflow').textContent = `Arus kas bersih: ${formatRupiah(net)}`;
   document.getElementById('selectedPeriodBadge').textContent = formatMonthLabel(AppState.selectedMonth);
 }
@@ -729,7 +826,7 @@ function renderBudgetSection() {
       return `
         <div class="form-group">
           <label for="budget-${cat.id}">${cat.icon} ${escapeHtml(cat.name)}</label>
-          <input type="number" min="0" step="50000" id="budget-${cat.id}" data-budget-cat="${cat.id}" value="${val}" />
+          <input type="number" inputmode="numeric" min="0" step="50000" id="budget-${cat.id}" data-budget-cat="${cat.id}" value="${val}" />
         </div>
       `;
     })
@@ -1217,7 +1314,13 @@ async function handleDebtPaySubmit(e) {
 }
 
 async function deleteDebt(debtId) {
-  if (!confirm('Hapus catatan hutang / PayLater ini?')) return;
+  const ok = await showConfirmDialog({
+    title: 'Hapus Tagihan',
+    message: 'Hapus catatan hutang / PayLater ini dari daftar Anda?',
+    confirmText: 'Hapus',
+    danger: true,
+  });
+  if (!ok) return;
   try {
     const nextList = AppState.debts.filter((d) => d.id !== debtId);
     await persistDebts(nextList);
@@ -1314,7 +1417,13 @@ function editTransaction(id) {
 }
 
 async function deleteTransaction(id) {
-  if (!confirm('Hapus transaksi ini?')) return;
+  const ok = await showConfirmDialog({
+    title: 'Hapus Transaksi',
+    message: 'Transaksi yang dihapus tidak dapat dikembalikan. Lanjutkan?',
+    confirmText: 'Hapus',
+    danger: true,
+  });
+  if (!ok) return;
 
   try {
     if (AppState.mode === 'cloud' && AppState.user) {
@@ -1364,7 +1473,7 @@ function handleImportJson(e) {
       showToast('Data backup berhasil dipulihkan.');
     } catch (err) {
       console.error(err);
-      alert('File JSON tidak valid atau gagal diunggah. Pastikan memilih file backup dari DompetKu.');
+      showToast('File JSON tidak valid. Pastikan memilih file backup dari DompetKu.');
     }
   };
   reader.readAsText(file);
@@ -1372,7 +1481,12 @@ function handleImportJson(e) {
 }
 
 async function handleLoadDemo() {
-  if (!confirm('Ganti data saat ini dengan data simulasi contoh?')) return;
+  const ok = await showConfirmDialog({
+    title: 'Muat Data Simulasi',
+    message: 'Data transaksi dan anggaran saat ini akan diganti dengan data contoh. Lanjutkan?',
+    confirmText: 'Muat Contoh',
+  });
+  if (!ok) return;
   const demoTx = StorageService.createDemoData();
   const demoBudgets = { ...APP_CONFIG.DEFAULT_BUDGETS };
 
@@ -1395,7 +1509,13 @@ async function handleLoadDemo() {
 }
 
 async function handleClearAllData() {
-  if (!confirm('Hapus SEMUA data transaksi secara permanen?')) return;
+  const ok = await showConfirmDialog({
+    title: 'Hapus Semua Transaksi',
+    message: 'Semua data transaksi akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+    confirmText: 'Hapus Semua',
+    danger: true,
+  });
+  if (!ok) return;
 
   try {
     if (AppState.mode === 'cloud' && AppState.user) {
@@ -1419,7 +1539,12 @@ async function handleMigrateLocalData() {
   const localDebts = StorageService.getDebts();
 
   const debtSuffix = localDebts.length > 0 ? ` dan ${localDebts.length} daftar hutang` : '';
-  if (!confirm(`Unggah ${localTx.length} transaksi${debtSuffix} lokal ke akun Cloud Firestore Anda?`)) return;
+  const ok = await showConfirmDialog({
+    title: 'Unggah Data Lokal',
+    message: `Unggah ${localTx.length} transaksi${debtSuffix} lokal ke akun Cloud Firestore Anda?`,
+    confirmText: 'Unggah Sekarang',
+  });
+  if (!ok) return;
 
   const btn = document.getElementById('migrateLocalBtn');
   btn.disabled = true;

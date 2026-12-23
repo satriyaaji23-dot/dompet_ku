@@ -88,11 +88,12 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <div class="month-picker">
-            <label for="monthFilter">Periode:</label>
-            <input type="month" id="monthFilter" />
+          <div class="month-picker" id="monthPickerWrap">
+            <button type="button" id="prevMonthBtn" class="month-step-btn" aria-label="Bulan sebelumnya">◀</button>
+            <input type="month" id="monthFilter" aria-label="Pilih periode bulan" />
+            <button type="button" id="nextMonthBtn" class="month-step-btn" aria-label="Bulan berikutnya">▶</button>
           </div>
-          <button id="openAddModalBtn" class="btn btn-primary">+ Tambah Transaksi</button>
+          <button id="openAddModalBtn" class="btn btn-primary desktop-add-btn">+ Tambah Transaksi</button>
         </div>
       </header>
 
@@ -144,7 +145,7 @@
               </div>
             </div>
             <div class="canvas-wrapper">
-              <canvas id="cashflowChart" width="600" height="260"></canvas>
+              <canvas id="cashflowChart"></canvas>
             </div>
           </div>
 
@@ -389,6 +390,9 @@
       </section>
     </main>
 
+    <!-- Tombol Aksi Mengambang Khusus Mobile -->
+    <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">＋</button>
+
     <!-- Navigasi Bawah Khusus Mobile -->
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi bawah">
       <button type="button" class="bottom-nav-item active" data-tab="dashboard">
@@ -433,7 +437,7 @@
         <div class="form-row">
           <div class="form-group">
             <label for="txAmount">Nominal (Rp)</label>
-            <input type="number" id="txAmount" min="1" step="any" placeholder="Contoh: 50000" required />
+            <input type="number" id="txAmount" inputmode="numeric" min="1" step="any" placeholder="Contoh: 50000" required />
           </div>
           <div class="form-group">
             <label for="txDate">Tanggal</label>
@@ -494,11 +498,11 @@
         <div class="form-row">
           <div class="form-group">
             <label for="debtTotalAmount">Total Tagihan (Rp)</label>
-            <input type="number" id="debtTotalAmount" min="1" step="any" placeholder="Contoh: 1200000" required />
+            <input type="number" id="debtTotalAmount" inputmode="numeric" min="1" step="any" placeholder="Contoh: 1200000" required />
           </div>
           <div class="form-group">
             <label for="debtPaidAmount">Sudah Dibayar (Rp)</label>
-            <input type="number" id="debtPaidAmount" min="0" step="any" value="0" placeholder="0" />
+            <input type="number" id="debtPaidAmount" inputmode="numeric" min="0" step="any" value="0" placeholder="0" />
           </div>
         </div>
 
@@ -536,7 +540,7 @@
         <div class="form-group">
           <label for="payAmount">Nominal Pembayaran (Rp)</label>
           <div class="input-with-action">
-            <input type="number" id="payAmount" min="1" step="any" placeholder="Masukkan nominal bayar" required />
+            <input type="number" id="payAmount" inputmode="numeric" min="1" step="any" placeholder="Masukkan nominal bayar" required />
             <button type="button" id="payFullBtn" class="btn btn-outline btn-sm">Lunasi</button>
           </div>
         </div>
@@ -562,6 +566,20 @@
           <button type="submit" class="btn btn-primary" id="confirmDebtPayBtn">Konfirmasi Pembayaran</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Kustom (pengganti popup browser confirm) -->
+  <div class="modal-overlay" id="confirmModal" aria-hidden="true">
+    <div class="modal modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Konfirmasi</h3>
+      </div>
+      <p id="confirmMessage" class="confirm-msg"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="confirmCancelBtn">Batal</button>
+        <button type="button" class="btn btn-primary" id="confirmOkBtn">Ya, Lanjutkan</button>
+      </div>
     </div>
   </div>
 

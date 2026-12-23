@@ -38,6 +38,13 @@ async function initLoginPage() {
     return;
   }
 
+  try {
+    await FirebaseService.checkRedirectResult();
+  } catch (err) {
+    showLoginScreen();
+    showAuthError(FirebaseService.formatAuthError(err));
+  }
+
   FirebaseService.onAuthChange((user) => {
     if (user) {
       sessionStorage.removeItem(LOCAL_MODE_KEY);
@@ -77,6 +84,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('themeToggle');
   btn.textContent = theme === 'dark' ? '☀️ Mode Terang' : '🌙 Mode Gelap';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#111827' : '#ffffff');
 }
 
 function setAuthMode(mode) {

@@ -151,7 +151,27 @@ export const FirebaseService = {
   async loginWithGoogle() {
     const provider = new authModule.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
-    return authModule.signInWithPopup(auth, provider);
+    try {
+      return await authModule.signInWithPopup(auth, provider);
+    } catch (err) {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        return authModule.signInWithRedirect(auth, provider);
+      }
+      throw err;
+    }
+  },
+
+  async checkRedirectResult() {
+    if (!authModule || !auth) return null;
+    try {
+      return await authModule.getRedirectResult(auth);
+    } catch (err) {
+      console.warn('Error redirect auth:', err);
+      throw err;
+    }
   },
 
   async logout() {

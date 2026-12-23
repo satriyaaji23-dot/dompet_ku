@@ -32,6 +32,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 [hidden] {
@@ -49,6 +50,7 @@ body {
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
+  overscroll-behavior-y: contain;
 }
 
 body.no-scroll {
@@ -73,7 +75,8 @@ body.no-scroll {
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  z-index: 50;
+  overscroll-behavior: contain;
+  z-index: 60;
   transition: transform 0.25s ease;
 }
 
@@ -196,12 +199,32 @@ body.no-scroll {
 .month-picker {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0.4rem 0.75rem;
+  padding: 0.25rem 0.35rem;
   font-size: 0.88rem;
+}
+
+.month-step-btn {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 7px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.month-step-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 .month-picker input {
@@ -211,6 +234,9 @@ body.no-scroll {
   font-family: inherit;
   font-size: 0.9rem;
   outline: none;
+  min-width: 0;
+  text-align: center;
+  padding: 0.2rem 0.25rem;
 }
 
 /* Buttons & Inputs */
@@ -223,6 +249,22 @@ body.no-scroll {
   border: 1px solid transparent;
   transition: all 0.15s ease;
   font-family: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.btn:active:not(:disabled),
+.bottom-nav-item:active,
+.mobile-fab:active,
+.month-step-btn:active {
+  transform: scale(0.97);
+}
+
+.nav-item,
+.bottom-nav-item,
+.badge {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .btn-primary {
@@ -351,6 +393,8 @@ body.no-scroll {
 .stat-income .stat-value { color: var(--income); }
 .stat-expense .stat-value { color: var(--expense); }
 .stat-balance .stat-value { color: var(--primary); }
+.stat-savings .stat-value.is-positive { color: var(--income); }
+.stat-savings .stat-value.is-negative { color: var(--expense); }
 
 .charts-grid {
   display: grid;
@@ -659,10 +703,22 @@ input:focus, select:focus {
   border-radius: 16px;
   width: 100%;
   max-width: 480px;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.35rem;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.modal-confirm {
+  max-width: 380px;
+}
+
+.confirm-msg {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin-bottom: 1.1rem;
 }
 
 .modal-header {
@@ -785,8 +841,8 @@ input:focus, select:focus {
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  z-index: 40;
+  background: rgba(15, 23, 42, 0.48);
+  z-index: 55;
   display: none;
 }
 
@@ -1070,7 +1126,7 @@ input:focus, select:focus {
   border-radius: 12px;
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
   padding: 0.4rem;
-  z-index: 60;
+  z-index: 65;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -1286,7 +1342,11 @@ input:focus, select:focus {
   accent-color: var(--primary);
 }
 
-/* Mobile Bottom Nav */
+/* Mobile FAB & Bottom Nav */
+.mobile-fab {
+  display: none;
+}
+
 .mobile-bottom-nav {
   display: none;
 }
@@ -1345,6 +1405,7 @@ input:focus, select:focus {
 
 @media (max-width: 768px) {
   .mobile-only { display: grid; }
+  .desktop-add-btn { display: none; }
   .sidebar {
     position: fixed;
     left: 0;
@@ -1353,24 +1414,46 @@ input:focus, select:focus {
     transform: translateX(-100%);
   }
   .sidebar.open { transform: translateX(0); }
-  .main-content { padding: 1rem 0.85rem 5.5rem; }
+  .main-content {
+    padding: 0 0.85rem calc(6.5rem + env(safe-area-inset-bottom));
+  }
 
   .topbar {
-    gap: 0.75rem;
-    margin-bottom: 1.1rem;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0 -0.85rem 1rem;
+    padding: 0.7rem 0.85rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    gap: 0.6rem;
+    flex-direction: column;
+    align-items: stretch;
   }
-  .topbar h2 { font-size: 1.22rem; }
+  .topbar-left {
+    width: 100%;
+    min-width: 0;
+  }
+  .topbar h2 {
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  .topbar .subtitle {
+    display: none;
+  }
   .topbar-actions {
     width: 100%;
-    gap: 0.55rem;
+    gap: 0.5rem;
+  }
+  .topbar-actions:has(> .month-picker[hidden]) {
+    display: none;
   }
   .month-picker {
-    flex: 1 1 160px;
+    width: 100%;
     justify-content: space-between;
   }
-  #openAddModalBtn {
-    flex: 1 1 170px;
-    text-align: center;
+  .month-picker input {
+    flex: 1;
   }
 
   .card { padding: 1rem; }
@@ -1378,10 +1461,11 @@ input:focus, select:focus {
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
+    gap: 0.65rem;
   }
-  .stat-card { padding: 0.9rem; }
-  .stat-value { font-size: 1.12rem; }
+  .stat-card { padding: 0.85rem; }
+  .stat-value { font-size: 1.1rem; }
+  .stat-meta { font-size: 0.74rem; }
 
   .filter-bar { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
@@ -1409,7 +1493,7 @@ input:focus, select:focus {
     background: var(--surface-alt);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 0.75rem 0.85rem;
+    padding: 0.75rem 0.9rem;
     margin-bottom: 0.7rem;
   }
   .data-table tr.empty-row {
@@ -1422,17 +1506,36 @@ input:focus, select:focus {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.32rem 0;
+    padding: 0.3rem 0;
     border-bottom: none;
     text-align: right !important;
+    overflow-wrap: anywhere;
   }
   .data-table td::before {
     content: attr(data-label);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     text-align: left;
     flex-shrink: 0;
+  }
+  .data-table td[data-label="Aksi"] {
+    margin-top: 0.4rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+  }
+  .data-table td[data-label="Aksi"]::before {
+    display: none;
+  }
+  .data-table td[data-label="Aksi"] .action-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .data-table td[data-label="Aksi"] .btn {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.84rem;
   }
   .data-table td.empty-state {
     display: block;
@@ -1468,18 +1571,78 @@ input:focus, select:focus {
     text-align: left;
   }
   .debt-card-actions {
+    width: 100%;
+    display: flex;
     justify-content: flex-start;
   }
-
-  .modal {
-    padding: 1.1rem;
-    border-radius: 14px;
+  .debt-card-actions .btn {
+    flex: 1 1 auto;
+    padding: 0.46rem 0.65rem;
+    text-align: center;
   }
+
+  /* Bottom-sheet modal di HP */
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal {
+    border-radius: 22px 22px 0 0;
+    max-width: 100%;
+    max-height: 88dvh;
+    padding: 0.85rem 1.15rem max(1.25rem, env(safe-area-inset-bottom));
+    border-bottom: none;
+  }
+  .modal::before {
+    content: '';
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    margin: 0 auto 0.85rem;
+  }
+  #confirmModal .modal-confirm {
+    margin: auto;
+    border-radius: 18px;
+    width: calc(100% - 2rem);
+    max-width: 380px;
+    padding: 1.2rem;
+    border-bottom: 1px solid var(--border);
+  }
+  #confirmModal .modal-confirm::before {
+    display: none;
+  }
+  .modal-footer .btn {
+    flex: 1;
+    padding: 0.68rem 1rem;
+  }
+
   .toast {
     left: 1rem;
     right: 1rem;
-    bottom: 5.25rem;
+    bottom: calc(5.2rem + env(safe-area-inset-bottom));
     text-align: center;
+  }
+
+  .mobile-fab {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(4.85rem + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #2563eb, #10b981);
+    color: #ffffff;
+    font-size: 1.7rem;
+    line-height: 1;
+    border: none;
+    box-shadow: 0 10px 26px rgba(37, 99, 235, 0.38);
+    display: grid;
+    place-items: center;
+    z-index: 38;
+    cursor: pointer;
+    transition: transform 0.15s ease;
   }
 
   .mobile-bottom-nav {
@@ -1487,7 +1650,7 @@ input:focus, select:focus {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 45;
+    z-index: 35;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     background: var(--surface);
