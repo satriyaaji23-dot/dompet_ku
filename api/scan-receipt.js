@@ -3,7 +3,7 @@
  * Endpoint: POST /api/scan-receipt
  * Environment Variables:
  *   - GEMINI_API_KEY (wajib)
- *   - GEMINI_MODEL   (opsional, default fallback: gemini-2.5-flash -> gemini-2.5-flash-lite)
+ *   - GEMINI_MODEL   (opsional, default fallback: gemini-3.5-flash-lite -> gemini-flash-lite-latest)
  */
 
 const EXPENSE_CATEGORIES = [
@@ -213,7 +213,7 @@ module.exports = async function handler(req, res) {
   const today = typeof body.today === 'string' ? body.today.trim() : '';
 
   const configuredModel = (process.env.GEMINI_MODEL || '').trim();
-  const models = configuredModel ? [configuredModel] : ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const models = configuredModel ? [configuredModel] : ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
 
   const payload = {
     contents: [

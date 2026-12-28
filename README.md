@@ -47,7 +47,7 @@ monitoring-keuangan/
 3. Tambahkan variabel baru:
    - **Key:** `GEMINI_API_KEY`
    - **Value:** API Key dari Google AI Studio
-   - *(Opsional)* `GEMINI_MODEL` jika ingin menentukan model tertentu (default otomatis fallback `gemini-2.5-flash` → `gemini-2.5-flash-lite`).
+   - *(Opsional)* `GEMINI_MODEL` jika ingin menentukan model tertentu (default otomatis fallback `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`).
 4. Simpan lalu lakukan **Redeploy** pada deployment terbaru di Vercel.
 5. Buka modal **Tambah Transaksi** atau tombol **Scan Struk** untuk mulai memindai struk melalui Kamera atau Galeri.
 
