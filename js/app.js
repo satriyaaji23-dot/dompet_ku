@@ -320,7 +320,7 @@ function bindEvents() {
   document.getElementById('prevMonthBtn').addEventListener('click', () => shiftSelectedMonth(-1));
   document.getElementById('nextMonthBtn').addEventListener('click', () => shiftSelectedMonth(1));
 
-  // Tombol Aksi Mengambang Mobile (FAB)
+  // Tombol tambah di header HP
   document.getElementById('mobileFab').addEventListener('click', () => {
     if (AppState.activeTab === 'hutang') openDebtModal();
     else openModal();
@@ -356,6 +356,22 @@ function bindEvents() {
     const { action, id } = btn.dataset;
     if (action === 'edit') editTransaction(id);
     else if (action === 'delete') deleteTransaction(id);
+  });
+
+  document.querySelectorAll('.filter-toggle').forEach((button) => {
+    const bar = button.closest('.filter-bar');
+    const updateLabel = () => {
+      const count = [...bar.querySelectorAll('select')].filter((el) => el.value !== 'all').length;
+      button.textContent = count ? `Filter (${count})` : 'Filter';
+    };
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+    });
+    bar.addEventListener('change', updateLabel);
+    bar.addEventListener('click', (event) => {
+      if (event.target.closest('button:not(.filter-toggle)')) updateLabel();
+    });
+    updateLabel();
   });
 
   // Filter halaman Transaksi

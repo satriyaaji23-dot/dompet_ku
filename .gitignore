@@ -1,0 +1,13 @@
+.vercel/
+.env*
+APK keuangan/
+Pratinjau HP/
+DompetKu-v6/
+DompetKu-v6.zip
+System.Drawing.Drawing2D.GraphicsPath
+*.keystore
+*.apk
+*.aab
+*.zip
+.DS_Store
+Thumbs.db

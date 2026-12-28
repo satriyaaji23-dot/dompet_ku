@@ -109,6 +109,9 @@
             <h2 id="pageTitle">Dashboard Keuangan</h2>
             <p class="subtitle" id="pageSubtitle">Ringkasan arus kas dan kesehatan finansial Anda</p>
           </div>
+          <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </div>
         <div class="topbar-actions">
           <div class="month-picker" id="monthPickerWrap">
@@ -276,13 +279,14 @@
           </div>
 
           <div class="filter-bar">
-            <input type="text" id="searchInput" placeholder="Cari deskripsi, kategori, atau metode..." />
-            <select id="typeFilter">
+            <input type="text" id="searchInput" aria-label="Cari transaksi" placeholder="Cari transaksi..." />
+            <button type="button" class="btn btn-outline filter-toggle" aria-expanded="false" aria-controls="typeFilter categoryFilter resetFiltersBtn">Filter</button>
+            <select id="typeFilter" aria-label="Tipe transaksi">
               <option value="all">Semua Tipe</option>
               <option value="income">Pemasukan</option>
               <option value="expense">Pengeluaran</option>
             </select>
-            <select id="categoryFilter">
+            <select id="categoryFilter" aria-label="Kategori transaksi">
               <option value="all">Semua Kategori</option>
             </select>
             <button id="resetFiltersBtn" class="btn btn-outline">Reset</button>
@@ -393,11 +397,12 @@
           </div>
 
           <div class="filter-bar">
-            <input type="text" id="debtSearchInput" placeholder="Cari nama tagihan, penyedia, catatan..." />
-            <select id="debtProviderFilter">
+            <input type="text" id="debtSearchInput" aria-label="Cari tagihan" placeholder="Cari tagihan..." />
+            <button type="button" class="btn btn-outline filter-toggle" aria-expanded="false" aria-controls="debtProviderFilter debtStatusFilter resetDebtFiltersBtn">Filter</button>
+            <select id="debtProviderFilter" aria-label="Penyedia tagihan">
               <option value="all">Semua Penyedia</option>
             </select>
-            <select id="debtStatusFilter">
+            <select id="debtStatusFilter" aria-label="Status tagihan">
               <option value="all">Semua Status</option>
               <option value="unpaid">Belum Lunas</option>
               <option value="overdue">Jatuh Tempo / Telat</option>
@@ -491,16 +496,11 @@
       </section>
     </main>
 
-    <!-- Tombol Aksi Mengambang Khusus Mobile -->
-    <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-
     <!-- Navigasi Bawah Khusus Mobile -->
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi bawah">
       <button type="button" class="bottom-nav-item active" data-tab="dashboard">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-        <small>Home</small>
+        <small>Beranda</small>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="transaksi">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
