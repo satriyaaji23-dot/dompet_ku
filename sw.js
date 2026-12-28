@@ -3,7 +3,7 @@
  * Strategi: Network-First dengan fallback cache hanya untuk GET same-origin
  * agar Firebase Auth, Cloud Firestore, dan CDN eksternal tidak terganggu.
  */
-const CACHE_NAME = 'dompetku-v6';
+const CACHE_NAME = 'dompetku-v7';
 
 const APP_SHELL = [
   '/',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   '/js/app.js',
   '/js/login.js',
   '/js/pwa.js',
+  '/js/receipt-scanner.js',
   '/js/config.js',
   '/js/charts.js',
   '/js/storage.js',
@@ -51,6 +52,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(request)

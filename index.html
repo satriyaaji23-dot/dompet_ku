@@ -109,9 +109,14 @@
             <h2 id="pageTitle">Dashboard Keuangan</h2>
             <p class="subtitle" id="pageSubtitle">Ringkasan arus kas dan kesehatan finansial Anda</p>
           </div>
-          <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
+          <div class="mobile-header-actions">
+            <button type="button" class="mobile-scan-btn" id="mobileScanBtn" aria-label="Scan struk pembayaran" title="Scan Struk">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            </button>
+            <button type="button" class="mobile-fab" id="mobileFab" aria-label="Tambah transaksi">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
         </div>
         <div class="topbar-actions">
           <div class="month-picker" id="monthPickerWrap">
@@ -123,6 +128,10 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
+          <button id="openScanModalBtn" type="button" class="btn btn-outline desktop-add-btn btn-with-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            Scan Struk
+          </button>
           <button id="openAddModalBtn" class="btn btn-primary desktop-add-btn btn-with-icon">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Transaksi
@@ -532,6 +541,43 @@
       </div>
       <form id="txForm">
         <input type="hidden" id="txId" />
+
+        <div class="receipt-scan-box" id="receiptScanBox">
+          <div class="receipt-scan-head">
+            <div class="receipt-scan-title-wrap">
+              <span class="receipt-scan-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+              </span>
+              <div>
+                <div class="receipt-scan-title">Scan Struk Pembayaran (AI)</div>
+                <div class="receipt-scan-sub">Foto struk fisik atau pilih screenshot QRIS / transfer</div>
+              </div>
+            </div>
+            <div class="receipt-scan-actions">
+              <button type="button" class="btn btn-outline btn-sm btn-with-icon" id="scanReceiptCameraBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                Kamera
+              </button>
+              <button type="button" class="btn btn-outline btn-sm btn-with-icon" id="scanReceiptGalleryBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                Galeri
+              </button>
+            </div>
+            <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" hidden />
+            <input type="file" id="receiptGalleryInput" accept="image/*" hidden />
+          </div>
+
+          <div class="receipt-preview" id="receiptPreview" hidden>
+            <img id="receiptPreviewImg" alt="Pratinjau struk pembayaran" />
+            <div class="receipt-preview-info">
+              <div class="receipt-status" id="receiptScanStatus">Siap memindai...</div>
+              <div class="receipt-meta" id="receiptScanMeta"></div>
+            </div>
+            <button type="button" class="icon-btn receipt-clear-btn" id="clearReceiptBtn" aria-label="Hapus pratinjau struk" title="Hapus">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
 
         <div class="type-switch">
           <button type="button" class="type-btn active" data-type="expense">Pengeluaran</button>

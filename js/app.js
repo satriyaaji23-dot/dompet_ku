@@ -16,8 +16,12 @@ import { ChartRenderer } from './charts.js';
 import { isFirebaseConfigured } from './firebase-config.js';
 import { FirebaseService } from './firebase-service.js';
 import { initPWA } from './pwa.js';
+import { scanReceiptImage } from './receipt-scanner.js';
 
 const LOCAL_MODE_KEY = 'dompetku_local_mode';
+let receiptScanAbortController = null;
+let receiptObjectUrl = null;
+let receiptFocusTimer = null;
 
 const AppState = {
   mode: 'local', // 'local' | 'cloud'
@@ -334,12 +338,25 @@ function bindEvents() {
   });
 
   // Modal Transaksi
+  document.getElementById('openScanModalBtn').addEventListener('click', () => openModal(null, { focusScan: true }));
+  document.getElementById('mobileScanBtn').addEventListener('click', () => openModal(null, { focusScan: true }));
   document.getElementById('openAddModalBtn').addEventListener('click', () => openModal());
   document.getElementById('closeModalBtn').addEventListener('click', closeModal);
   document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
   document.getElementById('txModal').addEventListener('click', (e) => {
     if (e.target.id === 'txModal') closeModal();
   });
+
+  // Scan Struk Pembayaran (AI)
+  document.getElementById('scanReceiptCameraBtn').addEventListener('click', () => {
+    document.getElementById('receiptCameraInput').click();
+  });
+  document.getElementById('scanReceiptGalleryBtn').addEventListener('click', () => {
+    document.getElementById('receiptGalleryInput').click();
+  });
+  document.getElementById('receiptCameraInput').addEventListener('change', handleReceiptFileSelected);
+  document.getElementById('receiptGalleryInput').addEventListener('change', handleReceiptFileSelected);
+  document.getElementById('clearReceiptBtn').addEventListener('click', resetReceiptScannerUI);
 
   // Switch tipe transaksi di modal
   document.querySelectorAll('.type-btn').forEach((btn) => {
@@ -924,8 +941,176 @@ function ensureSelectOption(selectEl, value) {
   selectEl.value = value;
 }
 
-function openModal(tx = null) {
+function revokeReceiptObjectUrl() {
+  if (receiptObjectUrl) {
+    URL.revokeObjectURL(receiptObjectUrl);
+    receiptObjectUrl = null;
+  }
+}
+
+function setReceiptScanButtonsDisabled(disabled) {
+  const camBtn = document.getElementById('scanReceiptCameraBtn');
+  const galBtn = document.getElementById('scanReceiptGalleryBtn');
+  if (camBtn) camBtn.disabled = disabled;
+  if (galBtn) galBtn.disabled = disabled;
+}
+
+function setReceiptScanStatus(state, title, meta = '') {
+  const preview = document.getElementById('receiptPreview');
+  const statusEl = document.getElementById('receiptScanStatus');
+  const metaEl = document.getElementById('receiptScanMeta');
+  if (!preview || !statusEl || !metaEl) return;
+
+  preview.hidden = false;
+  preview.classList.remove('is-loading', 'is-success', 'is-warning', 'is-error');
+  if (state) preview.classList.add(`is-${state}`);
+
+  statusEl.textContent = '';
+  if (state === 'loading') {
+    const spinner = document.createElement('span');
+    spinner.className = 'receipt-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    statusEl.appendChild(spinner);
+  }
+  statusEl.appendChild(document.createTextNode(title));
+  metaEl.textContent = meta;
+}
+
+function resetReceiptScannerUI() {
+  if (receiptScanAbortController) {
+    receiptScanAbortController.abort();
+    receiptScanAbortController = null;
+  }
+  clearTimeout(receiptFocusTimer);
+  revokeReceiptObjectUrl();
+
+  const camInput = document.getElementById('receiptCameraInput');
+  const galInput = document.getElementById('receiptGalleryInput');
+  const preview = document.getElementById('receiptPreview');
+  const img = document.getElementById('receiptPreviewImg');
+  const box = document.getElementById('receiptScanBox');
+
+  if (camInput) camInput.value = '';
+  if (galInput) galInput.value = '';
+  if (preview) {
+    preview.hidden = true;
+    preview.classList.remove('is-loading', 'is-success', 'is-warning', 'is-error');
+  }
+  if (img) img.removeAttribute('src');
+  if (box) box.classList.remove('pulse-focus');
+
+  ['txAmount', 'txDate', 'txCategory', 'txWallet', 'txNote'].forEach((id) => {
+    document.getElementById(id)?.classList.remove('ai-filled');
+  });
+
+  setReceiptScanButtonsDisabled(false);
+}
+
+function highlightAiFilledFields(ids) {
+  ids.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('ai-filled');
+    setTimeout(() => el.classList.remove('ai-filled'), 1600);
+  });
+}
+
+async function handleReceiptFileSelected(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+
+  if (receiptScanAbortController) {
+    receiptScanAbortController.abort();
+  }
+  const controller = new AbortController();
+  receiptScanAbortController = controller;
+
+  revokeReceiptObjectUrl();
+  const img = document.getElementById('receiptPreviewImg');
+  receiptObjectUrl = URL.createObjectURL(file);
+  if (img) img.src = receiptObjectUrl;
+
+  setReceiptScanButtonsDisabled(true);
+  setReceiptScanStatus('loading', 'Membaca struk dengan AI...', 'Mohon tunggu sebentar');
+
+  try {
+    const { data, previewUrl } = await scanReceiptImage(file, { signal: controller.signal });
+    if (receiptScanAbortController !== controller) return;
+
+    if (img && previewUrl) {
+      img.src = previewUrl;
+      revokeReceiptObjectUrl();
+    }
+
+    setModalType(data.type === 'income' ? 'income' : 'expense');
+
+    const filledIds = [];
+    if (data.amount > 0) {
+      document.getElementById('txAmount').value = data.amount;
+      filledIds.push('txAmount');
+    }
+    if (data.date) {
+      document.getElementById('txDate').value = data.date;
+      filledIds.push('txDate');
+    }
+    if (data.category) {
+      ensureSelectOption(document.getElementById('txCategory'), data.category);
+      filledIds.push('txCategory');
+    }
+    if (data.wallet) {
+      ensureSelectOption(document.getElementById('txWallet'), data.wallet);
+      filledIds.push('txWallet');
+    }
+    const noteText = data.note || data.merchant || '';
+    if (noteText) {
+      document.getElementById('txNote').value = noteText;
+      filledIds.push('txNote');
+    }
+
+    highlightAiFilledFields(filledIds);
+
+    if (data.isReceipt === false) {
+      setReceiptScanStatus(
+        'warning',
+        'Bukan struk pembayaran',
+        'Silakan pilih foto struk / bukti transfer yang jelas.'
+      );
+      showToast('Gambar sepertinya bukan struk pembayaran.');
+    } else if (data.amount <= 0) {
+      setReceiptScanStatus(
+        'warning',
+        'Nominal belum terbaca jelas',
+        'Periksa foto atau isi nominal secara manual.'
+      );
+      showToast('Nominal belum terbaca jelas, silakan lengkapi manual.');
+    } else {
+      const meta =
+        [data.merchant, data.itemsSummary].filter(Boolean).join(' • ') ||
+        'Silakan periksa data lalu klik Simpan Transaksi.';
+      setReceiptScanStatus('success', 'Struk berhasil dibaca AI', meta);
+      showToast('Struk berhasil dibaca! Periksa data lalu klik Simpan.');
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError' || receiptScanAbortController !== controller) return;
+    console.error('Receipt scan error:', err);
+    const message = err?.message || 'Coba foto ulang dengan pencahayaan lebih jelas.';
+    setReceiptScanStatus('error', 'Gagal membaca struk', message);
+    showToast(message);
+  } finally {
+    if (receiptScanAbortController === controller) {
+      receiptScanAbortController = null;
+      setReceiptScanButtonsDisabled(false);
+    }
+  }
+}
+
+function openModal(tx = null, options = {}) {
   const modal = document.getElementById('txModal');
+  resetReceiptScannerUI();
+  const scanBox = document.getElementById('receiptScanBox');
+  if (scanBox) scanBox.hidden = Boolean(tx);
+
   document.getElementById('modalTitle').textContent = tx ? 'Edit Transaksi' : 'Tambah Transaksi';
   document.getElementById('txId').value = tx ? tx.id : '';
   document.getElementById('txAmount').value = tx ? tx.amount : '';
@@ -945,9 +1130,15 @@ function openModal(tx = null) {
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
   syncBodyScrollLock();
+
+  if (!tx && options.focusScan && scanBox) {
+    scanBox.classList.add('pulse-focus');
+    receiptFocusTimer = setTimeout(() => scanBox.classList.remove('pulse-focus'), 1200);
+  }
 }
 
 function closeModal() {
+  resetReceiptScannerUI();
   const modal = document.getElementById('txModal');
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
